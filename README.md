@@ -61,10 +61,26 @@ fastboot flash recovery recovery.img
 
 - **XDA Hub**: [Information, code/sources — Redmi (Note) 15(C) Series](https://xdaforums.com/t/information-codesources-for-the-xiaomi-redmi-note-15-c-series.4776542/) — بوستنا: [post-90847731](https://xdaforums.com/t/information-codesources-for-the-xiaomi-redmi-note-15-c-series.4776542/page-4#post-90847731)
 - **مصدر الكيرنل الرسمي**: [MiCode/Xiaomi_Kernel_OpenSource — فرع `dew-v-oss`](https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/dew-v-oss) (Linux **6.6.58**)
-- **Dumps وموارد dew**: [PTX64/android_device_xiaomi_dew](https://github.com/PTX64/android_device_xiaomi_dew) (فرع `dew_global_images_OS2_0_217_0_VBNMIXM` — نفس نسختنا بالظبط: ramdumps، fstab، DTB، موديولات، أوامر fastboot مخفية)
 - **الفيرموير الرسمي**: [mifirm.net/model/dew](https://mifirm.net/model/dew.ttt#global) — فاستبوت dew `OS2.0.217.0.VBNMIXM` (7.3GB)
-- **حالة الـ ROMs والريكفري الجاهزة**: على XDA "None yet" — لكن فيه OrangeFox R12.0 A15 غير رسمي جاهز على GitHub (التفاصيل في [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md))
 - **تحذير إنعاش**: Unbricking = Unknown على dew — SBC+SLA+DAA شغالين، مفيش حل مضمون للطوب. **خليك دايماً عند قاعدة: نسخة احتياطية قبل أي فلش.**
+
+## 👑 المطور المرتبط بالمشروع (PTX64)
+
+شغلنا كله مبني على منقوصات وصور وأعمال **[PTX64](https://github.com/PTX64)** — المطور اللي فكك فيرموير dew كامل ونشر الـ device dumps والـ fstab والـ DTB والموديولات وأعطى على XDA تعليمات الروت المعتمدة هنا ([post-90578841](https://xdaforums.com/t/information-codesources-for-the-xiaomi-redmi-note-15-c-series.4776542/page-2#post-90578841)):
+
+- ريبو الجهاز بتاعه: **[PTX64/android_device_xiaomi_dew](https://github.com/PTX64/android_device_xiaomi_dew)** — فرع `dew_global_images_OS2_0_217_0_VBNMIXM` = **نسختنا حرفياً**
+- **تم الربط معه رسمياً**: [Issue #1 — dew workspace link](https://github.com/PTX64/android_device_xiaomi_dew/issues) — هنحدث نتائجنا (روت/ريكفري/كيرنل) هناك علشان يرجعنا للـ Hub الثريد لو نجحوا
+
+### شكر للأعضاء اللي بنينا على شغلهم كمان
+| المطور | المساهمة |
+|---|---|
+| [kmoell](https://github.com/kmoell/dew-fox) | صورة OrangeFox R12.0 A15 الجاهزة |
+| [linastorvaldz](https://github.com/linastorvaldz/recovery_xiaomi_dew) | شجرة الريكفري الكاملة |
+| [plrine](https://github.com/plrine/android_device_xiaomi_dew) | أحدث شجرة جهاز + vendor + kernel prebuilt |
+| [verdenrot-byte](https://github.com/verdenrot-byte/android_device_xiaomi_dew) | شجرة جهاز (⭐ الأكثر تفاعل) |
+| [0xra0](https://github.com/0xra0/Dew_Kernel) | سابقة BakaSU + SUSFS على عائلة dew |
+| NOSS8 (XDA moderator) | تأكيد طريقة الروت وتحذيرات مطابقة النسخة |
+| طاقم [mt6768-devs](https://github.com/mt6768-devs) | شجرة LineageOS WIP للشريحة
 
 ---
 
