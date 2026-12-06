@@ -1,7 +1,7 @@
 # Custom Recovery — ليه مفيش recovery.img وإزاي نعمل ريكفري لـ dew
 
 ## الوضع الحالي (ديسمبر 2026)
-- **Working recoveries: None yet** — على XDA الرسمي (Hub الثريد).
+- على XDA الرسمي (Hub الثريد): **None yet** — لكن على GitHub فيه **صورة OrangeFox R12.0 غير رسمية لأندرويد 15 جاهزة فعلاً** (64MB vendor_boot): [kmoell/dew-fox](https://github.com/kmoell/dew-fox) + شجرة بنائها [linastorvaldz/recovery_xiaomi_dew](https://github.com/linastorvaldz/recovery_xiaomi_dew). الخطة: نختبرها بعد يوم الفتح قبل أي بناء خاص بنا. الخريطة الكاملة للنظام البيئي: [ECOSYSTEM.md](ECOSYSTEM.md).
 - الحماية: SBC + SLA + DAA كلها شغالة، والـ Unbricking = **Unknown** → أي شغل ريكفري لازم يكون مُحسوب.
 
 ## المبدأ التقني

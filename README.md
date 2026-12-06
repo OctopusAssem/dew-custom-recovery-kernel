@@ -63,7 +63,7 @@ fastboot flash recovery recovery.img
 - **مصدر الكيرنل الرسمي**: [MiCode/Xiaomi_Kernel_OpenSource — فرع `dew-v-oss`](https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/dew-v-oss) (Linux **6.6.58**)
 - **Dumps وموارد dew**: [PTX64/android_device_xiaomi_dew](https://github.com/PTX64/android_device_xiaomi_dew) (فرع `dew_global_images_OS2_0_217_0_VBNMIXM` — نفس نسختنا بالظبط: ramdumps، fstab، DTB، موديولات، أوامر fastboot مخفية)
 - **الفيرموير الرسمي**: [mifirm.net/model/dew](https://mifirm.net/model/dew.ttt#global) — فاستبوت dew `OS2.0.217.0.VBNMIXM` (7.3GB)
-- **حالة الـ ROMs والريكفري الجاهزة**: None yet (إحنا أول الموجة 😉)
+- **حالة الـ ROMs والريكفري الجاهزة**: على XDA "None yet" — لكن فيه OrangeFox R12.0 A15 غير رسمي جاهز على GitHub (التفاصيل في [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md))
 - **تحذير إنعاش**: Unbricking = Unknown على dew — SBC+SLA+DAA شغالين، مفيش حل مضمون للطوب. **خليك دايماً عند قاعدة: نسخة احتياطية قبل أي فلش.**
 
 ---
@@ -76,6 +76,7 @@ docs/FLASH-GUIDE.md   ← إجابة سؤال الفلاش الصحيح (boot/in
 docs/PARTITIONS.md    ← خريطة الأقسام بالتفصيل والأحجام
 docs/RECOVERY.md      ← ليه مفيش recovery.img وإزاي نعمل ريكفري مخصص
 docs/KERNEL.md        ← خطة الكيرنل المخصص (GKI 6.6.58)
+docs/ECOSYSTEM.md     ← نظام POCO C85/dew البيئي: ريبوهات جاهزة + خريطة العايلة + MTK vs Snapdragon
 docs/PLAN.md          ← خطوات يوم الفتح (الثلاثاء) بالترتيب
 scripts/              ← سكربتات الفلاش الجاهزة
 ```
