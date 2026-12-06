@@ -71,6 +71,7 @@ fastboot flash recovery recovery.img
 ## 📂 هيكل الريبو
 
 ```
+docs/MASTER-PLAN.md   ← ⭐ الخطة الشاملة للنجاح (مراحل + بوابات تحقق + طوارئ + قواعد انضباط)
 docs/ROOT.md          ← طريقة الروت الصحيحة الموثقة (Magisk على init_boot)
 docs/FLASH-GUIDE.md   ← إجابة سؤال الفلاش الصحيح (boot/init_boot/vendor_boot/vbmeta)
 docs/PARTITIONS.md    ← خريطة الأقسام بالتفصيل والأحجام
@@ -78,5 +79,5 @@ docs/RECOVERY.md      ← ليه مفيش recovery.img وإزاي نعمل ري�
 docs/KERNEL.md        ← خطة الكيرنل المخصص (GKI 6.6.58)
 docs/ECOSYSTEM.md     ← نظام POCO C85/dew البيئي: ريبوهات جاهزة + خريطة العايلة + MTK vs Snapdragon
 docs/PLAN.md          ← خطوات يوم الفتح (الثلاثاء) بالترتيب
-scripts/              ← سكربتات الفلاش الجاهزة
+scripts/              ← سكربتات الفلاش + النسخ الذهبي dd + الاسترجاع الطارئ
 ```
