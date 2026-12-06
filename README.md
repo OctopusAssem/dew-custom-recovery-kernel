@@ -1,4 +1,5 @@
 # Redmi 15C / POCO C85 (dew) — Custom Recovery & Kernel Workshop
+> **🇪🇬 العربية** | [🇬🇧 English](README.en.md)
 
 > ورشة عمل خاصة بجهاز **Redmi 15C (dew)** لعمل **Recovery مخصص** و**كيرنل مخصص** — والبقاء على أندرويد 15 (بدون تحديثات OTA).
 
