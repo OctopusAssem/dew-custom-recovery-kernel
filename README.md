@@ -51,7 +51,7 @@ fastboot flash recovery recovery.img
 |---|---|---|
 | 1 | فتح البوتلودر رسمياً (Mi Unlock، انتظار 72 ساعة) | ⏳ الثلاثاء 8/12 مساءً |
 | 2 | نسخة احتياطية + تدوين `fastboot getvar all` وقائمة `by-name` الفعلية | ☐ |
-| 3 | روت Magisk (باتش `init_boot.img` ← فلش على `init_boot`) | ☐ |
+| 3 | روت Magisk (باتش `init_boot.img` ← فلش على `init_boot`) — **الطريقة موثقة في [docs/ROOT.md](docs/ROOT.md)** | ✅ بحث |
 | 4 | Custom Recovery (TWRP/OrangeFox) بصيغة **vendor_boot** | ☐ |
 | 5 | كيرنل مخصص 6.6.58 (GKI android15-6.6) + AnyKernel3 | ☐ |
 
@@ -71,6 +71,7 @@ fastboot flash recovery recovery.img
 ## 📂 هيكل الريبو
 
 ```
+docs/ROOT.md          ← طريقة الروت الصحيحة الموثقة (Magisk على init_boot)
 docs/FLASH-GUIDE.md   ← إجابة سؤال الفلاش الصحيح (boot/init_boot/vendor_boot/vbmeta)
 docs/PARTITIONS.md    ← خريطة الأقسام بالتفصيل والأحجام
 docs/RECOVERY.md      ← ليه مفيش recovery.img وإزاي نعمل ريكفري مخصص
