@@ -1,4 +1,5 @@
 # Custom Kernel — الهدف النهائي: كيرنل ReSukiSU (BakaSU) + SUSFS لـ dew
+> **🇪🇬 العربية** | [🇬🇧 English](en/KERNEL.md)
 
 > **تحديث 6 ديسمبر 2026 — الهدف اتحدد نهائياً:**
 > كيرنل مخصص يحتوي **ReSukiSU** (الاسم الجديد: **BakaSU** — [ReSukiSU/ReSukiSU](https://github.com/ReSukiSU/ReSukiSU)) على مستوى الكيرنل، و**يخدم SUSFS** (sukiSU-ultra susfs integration) — نفس الستاك اللي اشتغل عندك على rosemary، بنجاح.
