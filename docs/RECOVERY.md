@@ -1,0 +1,51 @@
+# Custom Recovery — ليه مفيش recovery.img وإزاي نعمل ريكفري لـ dew
+
+## الوضع الحالي (ديسمبر 2026)
+- **Working recoveries: None yet** — على XDA الرسمي (Hub الثريد).
+- الحماية: SBC + SLA + DAA كلها شغالة، والـ Unbricking = **Unknown** → أي شغل ريكفري لازم يكون مُحسوب.
+
+## المبدأ التقني
+
+على الجهاز ده (VAB + GKI):
+
+```
+Recovery mode = boot kernel (نفس كيرنل النظام 6.6.58)
+              + vendor_boot recovery ramdisk (fstab + modules.load.recovery)
+              + binaries من النظام (recovery / fastbootd / snapuserd)
+```
+
+يعني **الريكفري مطبوك موزّع بين boot و vendor_boot والنظام** — مش ملف واحد مستقل زي الأجهزة القديمة.
+
+## الطريق الصحيح لعمل ريكفري مخصص
+
+### الشكل النهائي: صورة vendor_boot
+أي TWRP / OrangeFox لهذا الجيل من الأجهزة بينبني كصورة **vendor_boot** (header v4, AOSP_VNDR) تحتوي:
+1. رامديسك الريكفري (جديد — تابع لـ TWRP)
+2. **vendor ramdisk الأصلي الكامل** (fstab.mt6768 + DTB + كل موديولات .ko) — لأن النظام العادي بيقولع من نفس القسم ده!
+
+الفلاش:
+```bash
+fastboot flash vendor_boot vendor_boot_custom.img
+```
+
+### الموارد الجاهزة (بنيتها جاهزة عندنا)
+من [PTX64/android_device_xiaomi_dew](https://github.com/PTX64/android_device_xiaomi_dew) — فرع `OS2.0.217.0.VBNMIXM`:
+- ✅ vendor_boot كامل مستخرج + **منفك بـ split_img** (DTB + offsets + cmdline)
+- ✅ `fstab.mt6768` كامل
+- ✅ كل موديولات `.ko` الخاصة بالكيرنل
+- ✅ `vendor_boot-debug` (نسخة userdebug جاهزة كمرجع لبنية رامديسك بديل)
+- ✅ binaries الريكفري (recovery, fastbootd, snapuserd) المستخرجة من النظام
+
+### خواتم مهمة
+1. **متفرّجش vendor_boot أبدًا من غير الاحتفاظ بالأصلي** — النظام العادي بيقوم منه. لو اتخرب: `fastboot flash vendor_boot vendor_boot.img` (الأصلي من الفيرموير).
+2. أول اختبار آمن: `fastboot boot <img>` — بيشغل الصورة من الرام من غير فلش. **لكن** على الجهاز ده `fastboot boot` محتاج صورة فيها كيرنل + رامديسك (صورة boot كاملة) — صور vendor_boot لوحدها مينفعش تتبوت كده. البديل الآمن: نسخة تجريبية من الريكفري نحطها في `boot` مؤقتاً (`fastboot boot boot_test.img`) ونرجّعها — أو نجهزها صح وننفلش على vendor_boot بعد التأكد من اكتمالها.
+3. **VABC**: الريكفري لازم يدعم snapuserd (نسخ حديثة من TWRP 3.7+ تدعمه).
+4. TWRP vs OrangeFox: نفس البنية — الفرق في الـ UI والإضافات. أقرب جهاز مُجرّب منهجياً = tornado (Redmi 15C 5G) عنده TWRP مولد بـ [twrpdtgen](https://github.com/twrpdtgen/android_device_xiaomi_tornado) — هنعتمد نفس المنهجية مع دمپات dew.
+5. لو الريكفري شغال، **أول حاجة بعده**: Backup كامل من الريكفري نفسه (boot/init_boot/vendor_boot/vbmeta/super) — ده هيصاحبنا باقي المشروع.
+
+## الخطوات المخططة
+1. [ ] يوم الفتح: تدوين `fastboot getvar all` + `by-name` (التثبيت النهائي لخريطة الأقسام)
+2. [ ] روت (Magisk على init_boot) — أساس أي بناء
+3. [ ] نسخ vendor_boot الأصلي من الجهاز نفسه (بصلاحيات روت) ومطابقته مع نسخة PTX64
+4. [ ] بناء TWRP بجهاز tree لـ dew (منهجية twrpdtgen + دمپاتنا)
+5. [ ] اختبار آمن (صورة كاملة boot-test) ← فلش على vendor_boot
