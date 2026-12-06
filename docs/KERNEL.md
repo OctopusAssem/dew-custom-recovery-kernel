@@ -1,39 +1,50 @@
-# Custom Kernel — خطة الكيرنل المخصص لـ dew
+# Custom Kernel — الهدف النهائي: كيرنل ReSukiSU (BakaSU) + SUSFS لـ dew
 
-## مصدر الكيرنل الرسمي (مفتوح من شاومي)
-- **[MiCode/Xiaomi_Kernel_OpenSource — فرع `dew-v-oss`](https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/dew-v-oss)**
-- النسخة: **Linux 6.6.58** — GKI **android15-6.6**
+> **تحديث 6 ديسمبر 2026 — الهدف اتحدد نهائياً:**
+> كيرنل مخصص يحتوي **ReSukiSU** (الاسم الجديد: **BakaSU** — [ReSukiSU/ReSukiSU](https://github.com/ReSukiSU/ReSukiSU)) على مستوى الكيرنل، و**يخدم SUSFS** (sukiSU-ultra susfs integration) — نفس الستاك اللي اشتغل عندك على rosemary، بنجاح.
 
-## فهم البنية أولاً (مهم جداً على GKI)
+---
 
-الجهاز GKI 2.0 → الكيرنل في `boot` **مفصول** عن موديولات الهاردوير في `vendor_boot`:
+## 1) ليه KSU + SUSFS؟
 
-```
-boot:       GKI kernel (14.5 MB) — core kernel بس
-vendor_boot: ~140 موديول .ko — كل درايفرات MTK (display, charger, mmc, usb...)
-             modules.dep / modules.load تحكم التحميل
-```
+- **ReSukiSU/BakaSU** = فرع KernelSU بروت على مستوى الكيرنل (kernel-based su) — أوف المخفية والاستقرار من روت التطبيقات
+- **SUSFS** = طبقة kernel-side لإخفاء آثار الروت (filesystem/shell namespace) — **لازم باتشات كيرنل** — من غيرها مفيش إخفاء فعلي ضد كاشف الـ root
+- التركيبة المعتمدة: **كيرنل فيه CONFIG_KSU + باتشات susfs + مدير BakaSU** — وده بالضبط اللي نجح على جهاز العايلة:
 
-### العواقب على الكيرنل المخصص:
-1. **لازم يبقى GKI 6.6 (android15-6.6)** بنفس الـ KMI — أي كيرنل مخصص يُبنى من سورس `android15-6.6` (مش 5.10 ولا 6.1) وإلا الموديولات مش هتحمّل.
-2. **موديولات الهاردوير هتفضل بتاعة شاومي** (من vendor_boot) — الكيرنل المخصص بيغيّر الـ core kernel (جدولة، أندركلوك/أوفركلوك خفيف، ion/ رموز، ضغط، بواقي افتراضية…).
-3. **تعديل الموديولات نفسها** ممكن لاحقاً بإعادة بنائها من سورس MiCode ضد كيرنلنا الجديد (مرحلة متقدمة).
-4. التعديلات الـ **defconfig**: كونفج الكيرنل المستخرج من الجهاز نفسه (`/proc/config.gz` بعد الروت) — ده المرجع، مش كونفج جينيريك.
+> **سابقة مثبتة على العايلة نفسها** — [0xra0/Dew_Kernel](https://github.com/0xra0/Dew_Kernel): كيرنل **BakaSU + SUSFS v2.3.0 على GKI 6.6.118** لجهاز dew العائلة (بناء EEA أندرويد 16)، معبأ AnyKernel3 وبيعمل فلش على slot الـ boot — اشتغل فعلاً. يعني الطريقة **مثبتة على عائلة dew** — هنطبقها على نسختنا (أندرويد 15 / 6.6.58).
 
-## خطة البناء
-1. [ ] بعد الروت: `adb shell cat /proc/config.gz > config.gz` (الكونفج الفعلي)
-2. [ ] كج الكيرنل: `git clone https://github.com/MiCode/Xiaomi_Kernel_OpenSource -b dew-v-oss` (+ إضافة GKI إن لزم)
-3. [ ] البناء: `make ARCH=arm64 dew_defconfig` ثم تعديلاتنا
-4. [ ] التعبئة: **AnyKernel3** (نفس الأداة اللي اتعودنا عليها — zip بيتفلش من الريكفري أو بجهاز tree للـ boot)
-5. [ ] أول اختبار: `fastboot boot kernel.img` لو اتبنت كصورة boot كاملة (كيرنل + رامديسك فارغ v4) — بدون فلش
-6. [ ] الفلش النهائي: `fastboot flash boot boot_custom.img`
+## 2) القيود التقنية على dew (مفيش تغيير هنا)
 
-## مقارنة بتجربة rosemary (التليفون التاني)
-- rosemary: كيرنل MTK 4.19/5.10 تقليدي — الكيرنل كله في boot ببساطة.
-- dew: **GKI 6.6 + VABC + فصل الموديولات** — أصعب خطوة واحدة (نفس الـ KMI)، وأسهل في مرحلة تانية (موديولات جاهزة من الشاومي بتفصل مع أي كيرنل متوافق).
-- **تحذير متكرر من rosemary ينطبق هنا حرفياً**: نسخة احتياطية كاملة قبل أي فلش، وممنوع أي أداة "keep data" غيروها.
+| البند | القيمة | التأثير على البناء |
+|---|---|---|
+| KMI | **android15-6.6** | الكيرنل لازم يبنى من سورس `android15-6.6` — الـ sublevel (58 أو أعلى 6.6.x) ممكن يتزحزح زي ما عمل 0xra0 (118)، الـ KMI نفسه ثابت |
+| مصدر شاومي | [MiCode dew-v-oss](https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/dew-v-oss) (6.6.58) | منه: defconfig + dtb + أي تعديلات device-specific |
+| الرامديسك | **فارغ** في boot | الكيرنل بس اللي بيتفلش — AnyKernel3 يعدّل boot ويحط Image |
+| الموديولات | ~140 `.ko` في vendor_boot (+vendor_dlkm/system_dlkm) | بتقوم من الجهاز نفسه — الكيرنل الجديد لازم يحافظ على توافق رموز الـ KMI (symbol list) |
+| Header | v4 | تعليب AnyKernel3 حديث |
 
-## مصادر إضافية
-- [فيرموير dew الرسمي](https://mifirm.net/model/dew.ttt#global) (preloader/lk/vbmeta للطوارئ)
-- [PTX64 dew](https://github.com/PTX64/android_device_xiaomi_dew) — صور منفكة جاهزة للمطابقة
-- [XDA Hub](https://xdaforums.com/t/information-codesources-for-the-xiaomi-redmi-note-15-c-series.4776542/) — تجارب أجهزة العايلة نفسها (kunzite 6.6.x أيضاً)
+## 3) خط البناء (مرحلة 4 في MASTER-PLAN)
+
+1. **الأساس:** سورس GKI `android15-6.6` (aosp) — مع دمج تعديلات MiCode dew-v-oss لو لزم
+2. **الباتشات:**
+   - susfs (آخر إصدار — سابقة العايلة: v2.3.0)
+   - ReSukiSU/BakaSU kernel driver (`CONFIG_KSU` + مسار susfs integration — الرِيبو فيه feature flag للـ susfs)
+3. **الكونفج:** `config.gz` الحقيقي من الجهاز (بعد الروت) + تفعيل `CONFIG_KSU` + خيارات susfs
+4. **التعليب:** AnyKernel3 → zip أو boot_custom.img (header v4)
+5. **الاختبار الصفراوي:** `fastboot boot boot_custom.img` (من الرام — صفر كتابة) → يوم تشغيل كامل → ساعتها `fastboot flash boot`
+6. **المدير:** تطبيق BakaSU manager (نسخة spoof — عندك ريسبتها جاهزة من مشروع rosemary)
+
+## 4) ملاحظات من تجربة rosemary (تنطبق حرفياً)
+
+- بناء الكيرنل كله في السحابة (GitHub Actions) — مش محلي
+- **mexist القاعدة الذهبية:** نسخة dd الذهبية (MASTER-PLAN مرحلة 2) قبل أول فلش كيرنل — لو أي حاجة اتقلبت، إرجاع `boot.img` الأصلية من `dew-stock/` = دقيقتين
+- الـ manager spoof recipe والـ nightly source موثقين في ملفات المشروع (manager_spoof_build_recipe.md / resukisu_nightly_update_source.md) — بيتحلوا لما نوصل للمرحلة دي
+- **ممنوع OTA نهائياً** — الكيرنل المخصص + SUSFS بيبنوا على `OS2.0.217.0.VBNMIXM` — أي تحديث هيرمي كل حاجة
+
+## 5) المراجع الخاصة بالكيرنل
+
+- [ReSukiSU/ReSukiSU (BakaSU)](https://github.com/ReSukiSU/ReSukiSU) — آخر إصدار v4.2.0-rc3 — دعم GKI + susfs في الـ README
+- [0xra0/Dew_Kernel](https://github.com/0xra0/Dew_Kernel) — **السابقة المثبتة** على عائلة dew: BakaSU + SUSFS + GKI 6.6 + AnyKernel3
+- [MiCode dew-v-oss](https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/dew-v-oss) — الكيرنل الرسمي (6.6.58)
+- [plrine/android_device_xiaomi_dew-kernel](https://github.com/plrine/android_device_xiaomi_dew-kernel) — prebuilt Image + dtb + vendor_dlkm/system_dlkm (مرجع شكل البناء الصحيح)
+- وثائق KernelSU/SUSFS الرسمية (عبر رِيبو BakaSU)
