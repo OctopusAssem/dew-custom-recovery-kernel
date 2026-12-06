@@ -19,7 +19,7 @@
    - app lists (WhatsApp backup etc.)
 2. [ ] Complete the unlock with Mi Unlock Tool on Windows (the wait already passed)
 3. [ ] Verify: `fastboot oem device-info` → `unlocked: yes` (or `getvar unlocked`)
-4. [ ] Document the final reference:
+4. [ ] Document the final reference (or just run the ready `scripts/document-device.sh`, which does all of it automatically):
    ```bash
    fastboot getvar all 2>&1 | tee getvar-all.txt
    adb shell ls -l /dev/block/by-name > by-name.txt

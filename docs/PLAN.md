@@ -18,7 +18,7 @@
    - قايمات التطبيقات (WhatsApp backup وغيره)
 2. [ ] إكمال الفتح بـ Mi Unlock Tool على الويندوز (اللي فات في الانتظار)
 3. [ ] التحقق: `fastboot oem device-info` → `unlocked: yes` (أو `getvar unlocked`)
-4. [ ] توثيق المرجع النهائي:
+4. [ ] توثيق المرجع النهائي (أو تشغيل `scripts/document-device.sh` الجاهز واللي بيعمل كل ده أوتوماتيك):
    ```bash
    fastboot getvar all 2>&1 | tee getvar-all.txt
    adb shell ls -l /dev/block/by-name > by-name.txt
