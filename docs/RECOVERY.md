@@ -43,6 +43,8 @@ fastboot flash vendor_boot vendor_boot_custom.img
 4. TWRP vs OrangeFox: نفس البنية — الفرق في الـ UI والإضافات. أقرب جهاز مُجرّب منهجياً = tornado (Redmi 15C 5G) عنده TWRP مولد بـ [twrpdtgen](https://github.com/twrpdtgen/android_device_xiaomi_tornado) — هنعتمد نفس المنهجية مع دمپات dew.
 5. لو الريكفري شغال، **أول حاجة بعده**: Backup كامل من الريكفري نفسه (boot/init_boot/vendor_boot/vbmeta/super) — ده هيصاحبنا باقي المشروع.
 
+> 🛠️ **القرار النهائي ووصفة البناء الكاملة: [RECOVERY-BUILD.md](RECOVERY-BUILD.md)** — OrangeFox هو الأساس (صورة A15 جاهزة + شجرة مطابقة لحرفياً لفيرمويرنا — fstab وDTB byte-identical).
+
 ## الخطوات المخططة
 1. [ ] يوم الفتح: تدوين `fastboot getvar all` + `by-name` (التثبيت النهائي لخريطة الأقسام)
 2. [ ] روت (Magisk على init_boot) — أساس أي بناء

@@ -52,7 +52,7 @@ fastboot flash recovery recovery.img
 | 1 | فتح البوتلودر رسمياً (Mi Unlock، انتظار 72 ساعة) | ⏳ الثلاثاء 8/12 مساءً |
 | 2 | نسخة احتياطية + تدوين `fastboot getvar all` وقائمة `by-name` الفعلية | ☐ |
 | 3 | روت Magisk (باتش `init_boot.img` ← فلش على `init_boot`) — **الطريقة موثقة في [docs/ROOT.md](docs/ROOT.md)** | ✅ بحث |
-| 4 | Custom Recovery (TWRP/OrangeFox) بصيغة **vendor_boot** | ☐ |
+| 4 | Custom Recovery — **OrangeFox كأساس** (وصفة مخصصة 100% في [docs/RECOVERY-BUILD.md](docs/RECOVERY-BUILD.md)) | ✅ قرار |
 | 5 | كيرنل مخصص 6.6.58 (GKI android15-6.6) + AnyKernel3 | ☐ |
 
 ---
@@ -74,8 +74,8 @@ fastboot flash recovery recovery.img
 ### شكر للأعضاء اللي بنينا على شغلهم كمان
 | المطور | المساهمة |
 |---|---|
-| [kmoell](https://github.com/kmoell/dew-fox) | صورة OrangeFox R12.0 A15 الجاهزة |
-| [linastorvaldz](https://github.com/linastorvaldz/recovery_xiaomi_dew) | شجرة الريكفري الكاملة |
+| [kmoell](https://github.com/kmoell/dew-fox) | صورة OrangeFox R12.0 A15 الجاهزة — [مربوط بمشروعنا](https://github.com/kmoell/dew-fox/issues) |
+| [linastorvaldz](https://github.com/linastorvaldz/recovery_xiaomi_dew) | شجرة الريكفري الكاملة — [مربوط بمشروعنا](https://github.com/linastorvaldz/recovery_xiaomi_dew/issues) |
 | [plrine](https://github.com/plrine/android_device_xiaomi_dew) | أحدث شجرة جهاز + vendor + kernel prebuilt |
 | [verdenrot-byte](https://github.com/verdenrot-byte/android_device_xiaomi_dew) | شجرة جهاز (⭐ الأكثر تفاعل) |
 | [0xra0](https://github.com/0xra0/Dew_Kernel) | سابقة BakaSU + SUSFS على عائلة dew |
@@ -94,6 +94,7 @@ docs/PARTITIONS.md    ← خريطة الأقسام بالتفصيل والأح�
 docs/RECOVERY.md      ← ليه مفيش recovery.img وإزاي نعمل ريكفري مخصص
 docs/KERNEL.md        ← خطة الكيرنل المخصص (GKI 6.6.58)
 docs/ECOSYSTEM.md     ← نظام POCO C85/dew البيئي: ريبوهات جاهزة + خريطة العايلة + MTK vs Snapdragon
+docs/RECOVERY-BUILD.md← قرار OrangeFox + وصفة الريكفري المخصصة 100% لـ OS2.0.217.0.VBNMIXM
 docs/PLAN.md          ← خطوات يوم الفتح (الثلاثاء) بالترتيب
 scripts/              ← سكربتات الفلاش + النسخ الذهبي dd + الاسترجاع الطارئ
 ```
