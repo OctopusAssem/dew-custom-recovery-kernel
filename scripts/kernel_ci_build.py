@@ -102,6 +102,7 @@ assert os.path.exists("common/fs/susfs.c"), "susfs.c missing after patch"
 
 # ---------- 3b) genksyms KMI-CRC override ----------
 step("3b. genksyms KMI CRC override (the GKI contract)")
+os.makedirs("common/out", exist_ok=True)
 # The stock GKI kernel exports symbols with CRCs PINNED to android/abi_gki_aarch64.stg.
 # Vendor modules record those pinned CRCs. BakaSU+SUSFS change no exported type, so the
 # pinned CRCs are the CORRECT ones for our kernel too. Patch genksyms to force them.
