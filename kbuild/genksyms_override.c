@@ -20,22 +20,23 @@ static unsigned long kmi_crc_override(const char *name)
 			FILE *f = fopen(p, "r");
 			if (f) {
 				char line[512];
-				while (kmi_state < KMI_MAX &&
+				int n = 0;
+				while (n < KMI_MAX &&
 				       fgets(line, sizeof(line), f)) {
 					char *sp = strchr(line, ' ');
 					if (!sp)
 						continue;
 					*sp = 0;
-					kmi_vals[kmi_state] =
-					    strtoul(line, NULL, 16);
-					kmi_names[kmi_state] = strdup(sp + 1);
-					if (!kmi_names[kmi_state])
+					kmi_vals[n] = strtoul(line, NULL, 16);
+					kmi_names[n] = strdup(sp + 1);
+					if (!kmi_names[n])
 						break;
-					kmi_names[kmi_state][strcspn(
-					    kmi_names[kmi_state], "\r\n")] = 0;
-					kmi_state++;
+					kmi_names[n][strcspn(kmi_names[n],
+							    "\r\n")] = 0;
+					n++;
 				}
 				fclose(f);
+				kmi_state = n;
 			}
 		}
 		if (kmi_state == -2)
