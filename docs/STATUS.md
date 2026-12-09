@@ -30,6 +30,8 @@
 4. [ ] **النسخة الذهبية:** `bash scripts/dd-backup.sh` → كل الأقسام (عدا userdata) على الكمبيوتر + SD
 
 > ✅ 2026-12-09: مطابقة md5 للنسخ (PC ↔ الموبايل) تمت على الأربعة — بوابة الباتش عدّيت. المرحلة 2 (الروت) جارية.
+
+> ✅ **المرحلة 2 اكتملت 9 ديسمبر:** الروت شغال (`su -c id` = uid=0 context u:r:magisk:s0) + النسخة الذهبية اتنفذت بـ `scripts/dew-golden.sh` v2: **ok=66 skip=4 fail=0** (skip = userdata + mmcblk0 الكامل + symlinkين bootloader بدون مقاس؛ preloader من mmcblk0boot0/1 موجود). super (9.2GB) متعملّ dump كامل. السحب للـ PC جاري/تم + نسخة هارد خارجي. OrangeFox اتأكد منها النهارده md5 = 8aef0b5138882d6eb3090deaab5bf7cf (نفس الملف الموثق).
 5. [ ] اقرأ **Kernel version** من الإعدادات وابعتها → نحدد بها قاعدة بناء الكيرنل (KMI `android15-6.6` ثابت)
 6. بعدها: مرحلة 3 (اختبار OrangeFox على vendor_boot + إرجاع ستوك) → مرحلة 4 (كيرنل BakaSU+SUSFS بتجربة `fastboot boot` قبل أي فلش)
 
