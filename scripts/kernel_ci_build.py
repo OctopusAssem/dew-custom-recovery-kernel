@@ -92,11 +92,27 @@ for f in ("common/fs/susfs.c", "common/include/linux/sus_fs.h" if os.path.exists
 assert os.path.exists("common/fs/susfs.c"), "susfs.c missing after patch"
 
 # ---------- 4) config ----------
-step("4. device-exact config + KSU/SUSFS")
+step("4. clang FIRST (config probes must match the real compiler)")
+if not os.path.isdir("clang"):
+    # era-correct AOSP clang for ab13771415-era android15-6.6 builds
+    sh("git clone -q --depth=1 -b llvm-r536225 "
+       "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang || "
+       "git clone -q --depth=1 https://github.com/kdrag0n/proton-clang clang")
+clang = glob.glob("clang/*/bin/clang") or glob.glob("clang/bin/clang")
+assert clang, "no clang found"
+clangbin = os.path.dirname(os.path.abspath(clang[0]))
+print("clang:", clangbin)
+CLANG_ENV = os.environ.copy()
+CLANG_ENV["PATH"] = clangbin + ":" + CLANG_ENV["PATH"]
+
+step("4b. device-exact config + KSU/SUSFS")
 cfg = base64.b64decode(open(CONFIG_B64).read())
 assert hashlib.md5(cfg).hexdigest() == CONFIG_MD5, "config.gz.b64 corrupted"
 os.makedirs("common/out", exist_ok=True)   # config MUST live in out/ for O= builds
 open("common/out/.config", "wb").write(gzip.decompress(cfg))
+# Xiaomi's shipped whitelist: the 2087 symbols the 167 vendor modules import
+# (drives TRIM_UNUSED_KSYMS + gki_module_unprotected.h for MODULE_SIG_PROTECT)
+sh("cp abi_symbollist.raw common/abi_symbollist.raw")
 lines = open("common/out/.config").read().splitlines()
 out, seen = [], set()
 for l in lines:
@@ -109,30 +125,20 @@ out.append("# CONFIG_LOCALVERSION_AUTO is not set")
 for k, v in KSU_CONFIG.items():
     out.append(f"{k}={v}")
 open("common/out/.config", "w").write("\n".join(out) + "\n")
-sh("cd common && make O=out ARCH=arm64 olddefconfig")
+sh("cd common && make O=out ARCH=arm64 olddefconfig", env=CLANG_ENV)
 # re-assert our choices after olddefconfig
 sh("cd common && ./scripts/config --file out/.config "
    + " ".join(f"-e {k}" for k in KSU_CONFIG)
    + f" --set-str CONFIG_LOCALVERSION {STOCK_RELEASE_SUFFIX} -d CONFIG_LOCALVERSION_AUTO")
-sh("cd common && make O=out ARCH=arm64 olddefconfig")
+sh("cd common && make O=out ARCH=arm64 olddefconfig", env=CLANG_ENV)
 for k in list(KSU_CONFIG) + ["CONFIG_LOCALVERSION"]:
     val = [l for l in open("common/out/.config") if l.startswith(k + "=")]
     print(("OK  " if val else "MISS"), k, val[:1])
 
 # ---------- 5) build ----------
 step("5. build Image.gz (AOSP clang)")
-if not os.path.isdir("clang"):
-    # era-correct AOSP clang for ab13771415-era android15-6.6 builds
-    sh("git clone -q --depth=1 -b llvm-r536225 "
-       "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang || "
-       "git clone -q --depth=1 https://github.com/kdrag0n/proton-clang clang")
-clang = glob.glob("clang/*/bin/clang") or glob.glob("clang/bin/clang")
-assert clang, "no clang found"
-clangbin = os.path.dirname(os.path.abspath(clang[0]))
-print("clang:", clangbin)
-env = os.environ.copy()
-env["PATH"] = clangbin + ":" + env["PATH"]
-sh("cd common && make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang -j$(nproc) Image.gz", env=env)
+env = CLANG_ENV
+sh("cd common && yes '' | make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang -j$(nproc) Image.gz", env=env)
 imggz = "common/out/arch/arm64/boot/Image.gz"
 assert os.path.exists(imggz), "Image.gz not built"
 
