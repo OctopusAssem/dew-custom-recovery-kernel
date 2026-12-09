@@ -112,7 +112,7 @@ os.makedirs("common/out", exist_ok=True)   # config MUST live in out/ for O= bui
 open("common/out/.config", "wb").write(gzip.decompress(cfg))
 # Xiaomi's shipped whitelist: the 2087 symbols the 167 vendor modules import
 # (drives TRIM_UNUSED_KSYMS + gki_module_unprotected.h for MODULE_SIG_PROTECT)
-sh("cp abi_symbollist.raw common/abi_symbollist.raw")
+sh("cp kbuild/abi_symbollist.raw common/abi_symbollist.raw && cp kbuild/abi_symbollist.raw common/out/abi_symbollist.raw")
 lines = open("common/out/.config").read().splitlines()
 out, seen = [], set()
 for l in lines:
@@ -125,12 +125,22 @@ out.append("# CONFIG_LOCALVERSION_AUTO is not set")
 for k, v in KSU_CONFIG.items():
     out.append(f"{k}={v}")
 open("common/out/.config", "w").write("\n".join(out) + "\n")
-sh("cd common && make O=out ARCH=arm64 olddefconfig", env=CLANG_ENV)
+sh("cd common && make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang olddefconfig", env=CLANG_ENV)
 # re-assert our choices after olddefconfig
 sh("cd common && ./scripts/config --file out/.config "
    + " ".join(f"-e {k}" for k in KSU_CONFIG)
    + f" --set-str CONFIG_LOCALVERSION {STOCK_RELEASE_SUFFIX} -d CONFIG_LOCALVERSION_AUTO")
-sh("cd common && make O=out ARCH=arm64 olddefconfig", env=CLANG_ENV)
+sh("cd common && make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang olddefconfig", env=CLANG_ENV)
+# compiler-capability symbols: pin the device's stock values explicitly
+sh("cd common && ./scripts/config --file out/.config -e CFI_CLANG -e KASAN -e KASAN_HW_TAGS -e KASAN_VMALLOC "
+   "-e SHADOW_CALL_STACK -e ARM64_MTE -e ARM64_PTR_AUTH -e ARM64_PTR_AUTH_KERNEL -e COMPAT_VDSO "
+   "-e THUMB2_COMPAT_VDSO -e ARM64_TLB_RANGE -d ARM64_BTI_KERNEL -d AUTOFDO_CLANG -d CRYPTO_FIPS140_MOD "
+   "-d RANDSTRUCT_FULL -d LTO_CLANG_FULL -d LTO_CLANG_THIN -e LTO_NONE", env=CLANG_ENV)
+sh("cd common && make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang olddefconfig", env=CLANG_ENV)
+for k in ("CONFIG_CFI_CLANG","CONFIG_KASAN_HW_TAGS","CONFIG_SHADOW_CALL_STACK","CONFIG_ARM64_MTE",
+          "CONFIG_ARM64_PTR_AUTH_KERNEL","CONFIG_LTO_NONE"):
+    val = [l for l in open("common/out/.config") if l.startswith(k + "=")]
+    print(("OK  " if val else "MISS"), k, val[:1])
 for k in list(KSU_CONFIG) + ["CONFIG_LOCALVERSION"]:
     val = [l for l in open("common/out/.config") if l.startswith(k + "=")]
     print(("OK  " if val else "MISS"), k, val[:1])
