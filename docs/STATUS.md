@@ -10,7 +10,7 @@
 | الباكدج المطابق | `dew_tw_global_images_OS2.0.204.0.VBNTWXM_15.0` — فاستبوت 5.2GB من [mifirm.net/model/dew](https://mifirm.net/model/dew.ttt#global) (مؤكد موجود) |
 | الروت | ❌ لسه (ده خطوة المرحلة 2 الجاية) |
 | نسخة dd الذهبية | ❌ لسه (بعد الروت) |
-| Kernel version الفعلي | ❓ محتاج يتقري من الإعدادات (عن الجهاز → Detailed info and specs → Kernel version) |
+| Kernel version الفعلي | ✅ `6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k` (من `uname`، 2026-12-09) — **مش 6.6.58** زي ما كان متوقع من MiCode؛ بناء الكيرنل هيكون من AOSP `android15-6.6` بنفس الـ ABI وصفحة 4K |
 
 ## ⚠️ أهم تغيير: الفيرموير اتغير عن الخطة الأصلية
 

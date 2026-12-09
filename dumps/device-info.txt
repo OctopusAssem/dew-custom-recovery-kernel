@@ -1,0 +1,20 @@
+# device identity — captured 2026-12-09 (pre-root)
+adb serial:            KFEQBEHAFI4TR8SO
+ro.product.device:     dew
+ro.build.display.id:   AP3A.240905.015.A2
+android:               15
+security_patch:        2025-11-01   # consistent with OS2.0.204.0 (TW build dated 2025-11-12 on mifirm)
+ro.boot.slot_suffix:   _a
+ro.boot.flash.locked:  0            # bootloader unlocked
+kernel:                Linux version 6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k
+                       #1 SMP PREEMPT Fri Jul 11 22:46:09 UTC 2025 aarch64
+                       # NOTE: shipped GKI kernel is 6.6.89 (NOT 6.6.58 from MiCode dew-v-oss),
+                       # 4K page-size variant. Phase-4 kernel build must base on AOSP
+                       # android15-6.6 (same KMI/ABI, 4K pages).
+
+# md5 sums of stock images ON THE PHONE (/sdcard/Download/) — source: TW 2.0.204 package flashed via official MiFlash
+7ffc17367d546a6949c513ab2823362f  init_boot.img
+7aa224784533aed919669e937816e8f5  boot.img
+ee99b2ed892d54f7f3ba6e7ba0d8eff0  vendor_boot.img
+e9f940d9471354d7ddfdc25c24a42a53  vbmeta.img
+# PC-side certutil hashes: PENDING user paste (must match the above before Magisk patch)
