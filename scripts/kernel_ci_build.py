@@ -95,8 +95,9 @@ assert os.path.exists("common/fs/susfs.c"), "susfs.c missing after patch"
 step("4. device-exact config + KSU/SUSFS")
 cfg = base64.b64decode(open(CONFIG_B64).read())
 assert hashlib.md5(cfg).hexdigest() == CONFIG_MD5, "config.gz.b64 corrupted"
-open("common/.config", "wb").write(gzip.decompress(cfg))
-lines = open("common/.config").read().splitlines()
+os.makedirs("common/out", exist_ok=True)   # config MUST live in out/ for O= builds
+open("common/out/.config", "wb").write(gzip.decompress(cfg))
+lines = open("common/out/.config").read().splitlines()
 out, seen = [], set()
 for l in lines:
     k = l.split("=")[0].lstrip("# ").split(" ")[0] if l.startswith("CONFIG_") or l.startswith("# CONFIG_") else None
@@ -107,11 +108,11 @@ out.append('CONFIG_LOCALVERSION="%s"' % STOCK_RELEASE_SUFFIX)
 out.append("# CONFIG_LOCALVERSION_AUTO is not set")
 for k, v in KSU_CONFIG.items():
     out.append(f"{k}={v}")
-open("common/.config", "w").write("\n".join(out) + "\n")
-sh("cd common && make O=out ARCH=arm64 olddefconfig", capture_output=True)
+open("common/out/.config", "w").write("\n".join(out) + "\n")
+sh("cd common && make O=out ARCH=arm64 olddefconfig")
 # re-assert our choices after olddefconfig
 sh("cd common && ./scripts/config --file out/.config "
-   + " ".join(f"--set-str {k} {v}" if k in ("CONFIG_LOCALVERSION",) else f"-e {k}" for k, v in KSU_CONFIG.items())
+   + " ".join(f"-e {k}" for k in KSU_CONFIG)
    + f" --set-str CONFIG_LOCALVERSION {STOCK_RELEASE_SUFFIX} -d CONFIG_LOCALVERSION_AUTO")
 sh("cd common && make O=out ARCH=arm64 olddefconfig")
 for k in list(KSU_CONFIG) + ["CONFIG_LOCALVERSION"]:
@@ -125,10 +126,12 @@ if not os.path.isdir("clang"):
     sh("git clone -q --depth=1 -b llvm-r536225 "
        "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang || "
        "git clone -q --depth=1 https://github.com/kdrag0n/proton-clang clang")
-clang = glob.glob("clang/bin/clang")
+clang = glob.glob("clang/*/bin/clang") or glob.glob("clang/bin/clang")
 assert clang, "no clang found"
+clangbin = os.path.dirname(os.path.abspath(clang[0]))
+print("clang:", clangbin)
 env = os.environ.copy()
-env["PATH"] = os.path.abspath("clang/bin") + ":" + env["PATH"]
+env["PATH"] = clangbin + ":" + env["PATH"]
 sh("cd common && make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang -j$(nproc) Image.gz", env=env)
 imggz = "common/out/arch/arm64/boot/Image.gz"
 assert os.path.exists(imggz), "Image.gz not built"
