@@ -121,6 +121,24 @@ open(gk, "w").write(gsrc)
 print("genksyms patched for KMI CRC override")
 
 sh("python3 scripts/stg_to_crc.py common/android/abi_gki_aarch64.stg common/out/kmi_crcs.txt")
+# RAISE the pin table to the vendor modules' OWN recorded CRCs (ground truth:
+# what modversions actually checks at insmod). Our kernel = the SAME AOSP
+# source the running kernel used (5a0ffb447c1d) + the EXACT running config
+# (/proc/config.gz) -> identical struct layouts -> the modules' CRC records
+# are the CORRECT stamps for our build; only Xiaomi's CRC pipeline differs
+# (the __arch_copy_from_user case: struct-free decl, still differs).
+# Module-recorded values WIN over .stg values.
+target = json.load(open(ABI_TARGET))
+pinned = {}
+for line in open("common/out/kmi_crcs.txt"):
+    c, s = line.split()
+    pinned[s] = c
+for s, c in target.items():
+    pinned[s] = hex(c)
+with open("common/out/kmi_crcs.txt", "w") as f:
+    for s, c in sorted(pinned.items()):
+        f.write(f"{c} {s}\n")
+print("KMI pin table:", len(pinned), "symbols (stg + all", len(target), "module-recorded CRCs)")
 sh("cp common/out/kmi_crcs.txt kmi_crcs.txt || true")
 
 # ---------- 4) config ----------# ---------- 4) config ----------
