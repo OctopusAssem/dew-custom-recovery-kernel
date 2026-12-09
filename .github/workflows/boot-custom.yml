@@ -1,0 +1,25 @@
+name: build boot_custom (dew BakaSU+SUSFS test kernel)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build boot_custom.img
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tar gzip unzip curl
+          python3 scripts/build_boot_custom.py
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create dew-boot-custom-v1 boot_custom.img \
+            --title "boot_custom.img — dew BakaSU+SUSFS test kernel (RAM-test build)" \
+            --notes "GKID BakaSU+SuSFS 6.6.144 (4K, KMI android15-6.6) inside OFFICIAL OS2.0.204.0.VBNTWXM stock boot header. RAM-test with: fastboot boot boot_custom.img — zero writes; reboot = automatic return to stock." || \
+          gh release upload dew-boot-custom-v1 boot_custom.img --clobber
