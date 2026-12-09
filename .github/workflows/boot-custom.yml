@@ -7,12 +7,17 @@ on:
         description: "kernel source: aosp (5a0ffb447c1d) or micode (MiCode dew-v-oss)"
         required: false
         default: "aosp"
+      config_variant:
+        description: "config variant: exact (device IKCONFIG) or kasan_off (stale-IKCONFIG test)"
+        required: false
+        default: "exact"
 
 jobs:
   build:
     runs-on: ubuntu-latest
     env:
       SOURCE_MODE: ${{ github.event.inputs.source_mode || 'aosp' }}
+      CONFIG_VARIANT: ${{ github.event.inputs.config_variant || 'exact' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +39,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dew-boot-custom-${{ github.event.inputs.source_mode || 'aosp' }}
+          name: dew-boot-custom-${{ github.event.inputs.source_mode || 'aosp' }}-${{ github.event.inputs.config_variant || 'exact' }}
           path: |
             boot_custom.img
             Module.symvers
