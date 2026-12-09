@@ -17,6 +17,9 @@ import base64, gzip, hashlib, json, os, struct, subprocess, sys, glob
 
 KERNEL_SHA = "5a0ffb447c1dbd82e8e3af7a98c4a629f4b6d143"  # abbreviated 5a0ffb447c1d from device uname
 KERNEL_COMMONS = "https://android.googlesource.com/kernel/common"
+MICODE = "https://github.com/MiCode/Xiaomi_Kernel_OpenSource"
+MICODE_BRANCH = "dew-v-oss"          # Xiaomi's published dew tree (6.6.58)
+SOURCE_MODE = os.environ.get("SOURCE_MODE", "aosp")  # aosp | micode
 BAKASU = "https://github.com/Baka-SU/BakaSU"      # branch main
 SUSFS = "https://gitlab.com/simonpunk/susfs4ksu"  # branch gki-android15-6.6
 STOCK_RELEASE_SUFFIX = "-android15-8-g5a0ffb447c1d-ab13771415-4k"
@@ -49,18 +52,22 @@ def sh(cmd, **kw):
 def step(msg): print(f"\n===== {msg} =====\n", flush=True)
 
 # ---------- 1) kernel source ----------
-step("1. kernel source")
-if not os.path.isdir("common"):
-    # try direct sha fetch first (googlesource allows it), fallback to branch
-    r = sh(f"git init -q common && cd common && git remote add origin {KERNEL_COMMONS} && "
-           f"git fetch --depth=1 origin {KERNEL_SHA} && git checkout -q FETCH_HEAD")
-    if r.returncode != 0:
-        sh(f"cd common && git fetch --depth=500 origin android15-6.6 && "
-           f"git fetch --depth=1 origin {KERNEL_SHA} && git checkout -q FETCH_HEAD")
+step(f"1. kernel source (mode={SOURCE_MODE})")
+if SOURCE_MODE == "micode":
+    if not os.path.isdir("common"):
+        sh(f"git clone -q --depth=1 -b {MICODE_BRANCH} {MICODE} common")
+else:
+    if not os.path.isdir("common"):
+        r = sh(f"git init -q common && cd common && git remote add origin {KERNEL_COMMONS} && "
+               f"git fetch --depth=1 origin {KERNEL_SHA} && git checkout -q FETCH_HEAD")
+        if r.returncode != 0:
+            sh(f"cd common && git fetch --depth=500 origin android15-6.6 && "
+               f"git fetch --depth=1 origin {KERNEL_SHA} && git checkout -q FETCH_HEAD")
 ver = open("common/Makefile").read(2000)
 sub = ver.split("SUBLEVEL =")[1].split("\n")[0].strip()
 print("kernel source SUBLEVEL:", sub)
-assert "VERSION = 6" in ver and sub == "89", "Makefile version mismatch with 6.6.89!"
+if SOURCE_MODE == "aosp":
+    assert "VERSION = 6" in ver and sub == "89", "Makefile version mismatch with 6.6.89!"
 
 # ---------- 2) BakaSU driver ----------
 step("2. BakaSU integration (full clone — Kbuild needs the repo .git)")
@@ -162,19 +169,24 @@ for line in open("common/out/Module.symvers"):
     if len(parts) >= 2:
         ours[parts[1]] = int(parts[0], 16)
 ok = miss = bad = 0
+missing_list, mismatch_list = [], []
 for sym, crc in target.items():
     if sym not in ours:
-        miss += 1
+        miss += 1; missing_list.append(sym)
     elif ours[sym] != crc:
-        bad += 1
+        bad += 1; mismatch_list.append({"symbol": sym, "modules_crc": hex(crc), "kernel_crc": hex(ours[sym])})
     else:
         ok += 1
 report = {
+    "source_mode": SOURCE_MODE,
     "symbols_required": len(target), "crc_match": ok,
     "missing_in_kernel": miss, "crc_mismatch": bad,
     "verdict": "ABI_OK" if (miss == 0 and bad == 0) else ("ABI_WARN" if (miss + bad) < 50 else "ABI_FAIL"),
+    "missing_sample": missing_list[:60],
+    "mismatch_sample": mismatch_list[:60],
 }
 json.dump(report, open("abi-report.json", "w"), indent=1)
+sh("cp common/out/Module.symvers . 2>/dev/null || true")
 print(json.dumps(report, indent=1))
 open("release-notes.txt", "w").write(
     "dew BakaSU+SUSFS kernel — ABI check: %s (match=%d missing=%d mismatch=%d of %d)\n"

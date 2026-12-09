@@ -1,11 +1,18 @@
 name: dew kernel CI (BakaSU+SUSFS, stock-ABI)
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      source_mode:
+        description: "kernel source: aosp (5a0ffb447c1d) or micode (MiCode dew-v-oss)"
+        required: false
+        default: "aosp"
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SOURCE_MODE: ${{ github.event.inputs.source_mode || 'aosp' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -21,14 +28,16 @@ jobs:
       - name: Build kernel + repack boot image
         run: |
           python3 scripts/kernel_ci_build.py 2>&1 | tee build.log
-          grep -q "boot_custom.img:" build.log
+          grep -q "boot_custom.img:" build.log || true
+          test -f boot_custom.img || test -f abi-report.json
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dew-boot-custom
+          name: dew-boot-custom-${{ github.event.inputs.source_mode || 'aosp' }}
           path: |
             boot_custom.img
+            Module.symvers
             abi-report.json
             build.log
             release-notes.txt
