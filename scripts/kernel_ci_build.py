@@ -63,16 +63,17 @@ print("kernel source SUBLEVEL:", sub)
 assert "VERSION = 6" in ver and sub == "89", "Makefile version mismatch with 6.6.89!"
 
 # ---------- 2) BakaSU driver ----------
-step("2. BakaSU integration")
-sh("git clone -q --depth=1 https://github.com/Baka-SU/BakaSU /tmp/bakasu")
-sh("cp -r /tmp/bakasu/kernel common/drivers/kernelsu")
+step("2. BakaSU integration (full clone — Kbuild needs the repo .git)")
+# mount the whole BakaSU repo at drivers/kernelsu; its kernel/ subdir is the driver.
+# Kbuild resolves KSU_SRC=drivers/kernelsu/kernel and finds ../.git (the repo itself).
+sh("git clone -q https://github.com/Baka-SU/BakaSU common/drivers/kernelsu")
 makefile = open("common/drivers/Makefile").read()
 if "kernelsu" not in makefile:
-    open("common/drivers/Makefile", "a").write("\nobj-$(CONFIG_KSU) += kernelsu/\n")
+    open("common/drivers/Makefile", "a").write("\nobj-$(CONFIG_KSU) += kernelsu/kernel/\n")
 kconfig = open("common/drivers/Kconfig").read()
 if "kernelsu" not in kconfig:
-    open("common/drivers/Kconfig", "a").write('\nsource "drivers/kernelsu/Kconfig"\n')
-print("BakaSU wired into drivers/kernelsu")
+    open("common/drivers/Kconfig", "a").write('\nsource "drivers/kernelsu/kernel/Kconfig"\n')
+print("BakaSU wired into drivers/kernelsu/kernel")
 
 # ---------- 3) SUSFS patch ----------
 step("3. SUSFS patch")
