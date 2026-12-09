@@ -11,6 +11,10 @@ on:
         description: "config variant: exact (device IKCONFIG) or kasan_off (stale-IKCONFIG test)"
         required: false
         default: "exact"
+      build_variant:
+        description: "build variant: full (BakaSU+SUSFS+CRC pin) or clean (ladder rung 1: pure AOSP source, none of those)"
+        required: false
+        default: "full"
 
 jobs:
   build:
@@ -18,6 +22,7 @@ jobs:
     env:
       SOURCE_MODE: ${{ github.event.inputs.source_mode || 'aosp' }}
       CONFIG_VARIANT: ${{ github.event.inputs.config_variant || 'exact' }}
+      BUILD_VARIANT: ${{ github.event.inputs.build_variant || 'full' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +44,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dew-boot-custom-${{ github.event.inputs.source_mode || 'aosp' }}-${{ github.event.inputs.config_variant || 'exact' }}
+          name: dew-boot-custom-${{ github.event.inputs.source_mode || 'aosp' }}-${{ github.event.inputs.config_variant || 'exact' }}-${{ github.event.inputs.build_variant || 'full' }}
           path: |
             boot_custom.img
             Module.symvers

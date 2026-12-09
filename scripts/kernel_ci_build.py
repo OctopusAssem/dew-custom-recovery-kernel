@@ -20,6 +20,7 @@ KERNEL_COMMONS = "https://android.googlesource.com/kernel/common"
 MICODE = "https://github.com/MiCode/Xiaomi_Kernel_OpenSource"
 MICODE_BRANCH = "dew-v-oss"          # Xiaomi's published dew tree (6.6.58)
 SOURCE_MODE = os.environ.get("SOURCE_MODE", "aosp")  # aosp | micode
+BUILD_VARIANT = os.environ.get("BUILD_VARIANT", "full")  # full | clean (ladder rung 1)
 CONFIG_VARIANT = os.environ.get("CONFIG_VARIANT", "exact")  # exact | kasan_off
 BAKASU = "https://github.com/Baka-SU/BakaSU"      # branch main
 SUSFS = "https://gitlab.com/simonpunk/susfs4ksu"  # branch gki-android15-6.6
@@ -45,6 +46,8 @@ KSU_CONFIG = {
     "CONFIG_KSU_SUSFS_OPEN_REDIRECT": "y",
     "CONFIG_KSU_SUSFS_SUS_MAP": "y",
 }
+if BUILD_VARIANT == "clean":
+    KSU_CONFIG = {}  # pure AOSP source: no KSU/SUSFS config keys at all
 
 def sh(cmd, **kw):
     print(">>", cmd, flush=True)
@@ -71,77 +74,82 @@ if SOURCE_MODE == "aosp":
     assert "VERSION = 6" in ver and sub == "89", "Makefile version mismatch with 6.6.89!"
 
 # ---------- 2) BakaSU driver ----------
-step("2. BakaSU integration (full clone — Kbuild needs the repo .git)")
-# mount the whole BakaSU repo at drivers/kernelsu; its kernel/ subdir is the driver.
-# Kbuild resolves KSU_SRC=drivers/kernelsu/kernel and finds ../.git (the repo itself).
-sh("git clone -q https://github.com/Baka-SU/BakaSU common/drivers/kernelsu")
-makefile = open("common/drivers/Makefile").read()
-if "kernelsu" not in makefile:
-    open("common/drivers/Makefile", "a").write("\nobj-$(CONFIG_KSU) += kernelsu/kernel/\n")
-kconfig = open("common/drivers/Kconfig").read()
-if "kernelsu" not in kconfig:
-    open("common/drivers/Kconfig", "a").write('\nsource "drivers/kernelsu/kernel/Kconfig"\n')
-print("BakaSU wired into drivers/kernelsu/kernel")
+if BUILD_VARIANT == "clean":
+    print("BUILD_VARIANT=clean — NO BakaSU, NO SUSFS, NO CRC pinning (ladder rung 1)")
+else:
+    step("2. BakaSU integration (full clone — Kbuild needs the repo .git)")
+    # mount the whole BakaSU repo at drivers/kernelsu; its kernel/ subdir is the driver.
+    # Kbuild resolves KSU_SRC=drivers/kernelsu/kernel and finds ../.git (the repo itself).
+    sh("git clone -q https://github.com/Baka-SU/BakaSU common/drivers/kernelsu")
+    makefile = open("common/drivers/Makefile").read()
+    if "kernelsu" not in makefile:
+        open("common/drivers/Makefile", "a").write("\nobj-$(CONFIG_KSU) += kernelsu/kernel/\n")
+    kconfig = open("common/drivers/Kconfig").read()
+    if "kernelsu" not in kconfig:
+        open("common/drivers/Kconfig", "a").write('\nsource "drivers/kernelsu/kernel/Kconfig"\n')
+    print("BakaSU wired into drivers/kernelsu/kernel")
 
 # ---------- 3) SUSFS patch ----------
-step("3. SUSFS patch")
-sh(f"git clone -q --depth=1 -b gki-android15-6.6 {SUSFS} /tmp/susfs")
-patch = "/tmp/susfs/kernel_patches/50_add_susfs_in_gki-android15-6.6.patch"
-# susfs.c + headers ship as FILES, not inside the patch
-sh("cp /tmp/susfs/kernel_patches/fs/*.c common/fs/ && "
+if BUILD_VARIANT != "clean":
+  step("3. SUSFS patch")
+  sh(f"git clone -q --depth=1 -b gki-android15-6.6 {SUSFS} /tmp/susfs")
+  patch = "/tmp/susfs/kernel_patches/50_add_susfs_in_gki-android15-6.6.patch"
+  # susfs.c + headers ship as FILES, not inside the patch
+  sh("cp /tmp/susfs/kernel_patches/fs/*.c common/fs/ && "
    "cp /tmp/susfs/kernel_patches/include/linux/*.h common/include/linux/")
-# apply with fuzz tolerance (July-2025 source drifts from susfs branch tip)
-sh(f"cd common && patch -p1 --forward --fuzz=5 < {patch}")
-sh("cd common && patch -p1 --forward < ../kbuild/susfs-fixup.patch")  # base.c hunk fix
-rejs = glob.glob("common/**/*.rej", recursive=True)
-assert not rejs, f"unresolved patch rejects: {rejs}"
-sh("cd common && find . -name '*.orig' -delete")  # clean patch backups
-for f in ("common/fs/susfs.c", "common/include/linux/sus_fs.h" if os.path.exists("common/include/linux/sus_fs.h") else "common/include/linux/susfs.h"):
+  # apply with fuzz tolerance (July-2025 source drifts from susfs branch tip)
+  sh(f"cd common && patch -p1 --forward --fuzz=5 < {patch}")
+  sh("cd common && patch -p1 --forward < ../kbuild/susfs-fixup.patch")  # base.c hunk fix
+  rejs = glob.glob("common/**/*.rej", recursive=True)
+  assert not rejs, f"unresolved patch rejects: {rejs}"
+  sh("cd common && find . -name '*.orig' -delete")  # clean patch backups
+  for f in ("common/fs/susfs.c", "common/include/linux/sus_fs.h" if os.path.exists("common/include/linux/sus_fs.h") else "common/include/linux/susfs.h"):
     if os.path.exists(f): print("OK", f)
-assert os.path.exists("common/fs/susfs.c"), "susfs.c missing after patch"
+  assert os.path.exists("common/fs/susfs.c"), "susfs.c missing after patch"
 
-# ---------- 3b) genksyms KMI-CRC override ----------
-step("3b. genksyms KMI CRC override (the GKI contract)")
-os.makedirs("common/out", exist_ok=True)
-# The stock GKI kernel exports symbols with CRCs PINNED to android/abi_gki_aarch64.stg.
-# Vendor modules record those pinned CRCs. BakaSU+SUSFS change no exported type, so the
-# pinned CRCs are the CORRECT ones for our kernel too. Patch genksyms to force them.
-KMI_OVERRIDE_C = open("kbuild/genksyms_override.c").read()
-gk = "common/scripts/genksyms/genksyms.c"
-gsrc = open(gk).read()
-a1 = "static int flag_debug, flag_dump_defs, flag_reference, flag_dump_types,"
-assert gsrc.count(a1) == 1, "genksyms anchor1"
-gsrc = gsrc.replace(a1, KMI_OVERRIDE_C.rstrip() + "\n\n" + a1)
-a2 = 'printf("#SYMVER %s 0x%08lx\\n", name, crc);'
-assert gsrc.count(a2) == 1, "genksyms anchor2"
-gsrc = gsrc.replace(a2,
+  # ---------- 3b) genksyms KMI-CRC override ----------
+  step("3b. genksyms KMI CRC override (the GKI contract)")
+  os.makedirs("common/out", exist_ok=True)
+  # The stock GKI kernel exports symbols with CRCs PINNED to android/abi_gki_aarch64.stg.
+  # Vendor modules record those pinned CRCs. BakaSU+SUSFS change no exported type, so the
+  # pinned CRCs are the CORRECT ones for our kernel too. Patch genksyms to force them.
+  KMI_OVERRIDE_C = open("kbuild/genksyms_override.c").read()
+  gk = "common/scripts/genksyms/genksyms.c"
+  gsrc = open(gk).read()
+  a1 = "static int flag_debug, flag_dump_defs, flag_reference, flag_dump_types,"
+  assert gsrc.count(a1) == 1, "genksyms anchor1"
+  gsrc = gsrc.replace(a1, KMI_OVERRIDE_C.rstrip() + "\n\n" + a1)
+  a2 = 'printf("#SYMVER %s 0x%08lx\\n", name, crc);'
+  assert gsrc.count(a2) == 1, "genksyms anchor2"
+  gsrc = gsrc.replace(a2,
     "{\n\t\t\tunsigned long pinned = kmi_crc_override(name);\n"
     "\t\t\tif (pinned)\n\t\t\t\tcrc = pinned;\n\t\t}\n\t\t" + a2)
-open(gk, "w").write(gsrc)
-print("genksyms patched for KMI CRC override")
+  open(gk, "w").write(gsrc)
+  print("genksyms patched for KMI CRC override")
 
-sh("python3 scripts/stg_to_crc.py common/android/abi_gki_aarch64.stg common/out/kmi_crcs.txt")
-# RAISE the pin table to the vendor modules' OWN recorded CRCs (ground truth:
-# what modversions actually checks at insmod). Our kernel = the SAME AOSP
-# source the running kernel used (5a0ffb447c1d) + the EXACT running config
-# (/proc/config.gz) -> identical struct layouts -> the modules' CRC records
-# are the CORRECT stamps for our build; only Xiaomi's CRC pipeline differs
-# (the __arch_copy_from_user case: struct-free decl, still differs).
-# Module-recorded values WIN over .stg values.
-target = json.load(open(ABI_TARGET))
-pinned = {}
-for line in open("common/out/kmi_crcs.txt"):
+  sh("python3 scripts/stg_to_crc.py common/android/abi_gki_aarch64.stg common/out/kmi_crcs.txt")
+  # RAISE the pin table to the vendor modules' OWN recorded CRCs (ground truth:
+  # what modversions actually checks at insmod). Our kernel = the SAME AOSP
+  # source the running kernel used (5a0ffb447c1d) + the EXACT running config
+  # (/proc/config.gz) -> identical struct layouts -> the modules' CRC records
+  # are the CORRECT stamps for our build; only Xiaomi's CRC pipeline differs
+  # (the __arch_copy_from_user case: struct-free decl, still differs).
+  # Module-recorded values WIN over .stg values.
+  target = json.load(open(ABI_TARGET))
+  pinned = {}
+  for line in open("common/out/kmi_crcs.txt"):
     c, s = line.split()
     pinned[s] = c
-for s, c in target.items():
+  for s, c in target.items():
     pinned[s] = hex(c)
-with open("common/out/kmi_crcs.txt", "w") as f:
+  with open("common/out/kmi_crcs.txt", "w") as f:
     for s, c in sorted(pinned.items()):
         f.write(f"{c} {s}\n")
-print("KMI pin table:", len(pinned), "symbols (stg + all", len(target), "module-recorded CRCs)")
-sh("cp common/out/kmi_crcs.txt kmi_crcs.txt || true")
+  print("KMI pin table:", len(pinned), "symbols (stg + all", len(target), "module-recorded CRCs)")
+  sh("cp common/out/kmi_crcs.txt kmi_crcs.txt || true")
 
-# ---------- 4) config ----------# ---------- 4) config ----------
+
+# ---------- 4) config ----------
 step("4. clang FIRST (config probes must match the real compiler)")
 if not os.path.isdir("clang"):
     # era-correct AOSP clang for ab13771415-era android15-6.6 builds
