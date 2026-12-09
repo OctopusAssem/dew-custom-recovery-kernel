@@ -78,14 +78,18 @@ print("BakaSU wired into drivers/kernelsu")
 step("3. SUSFS patch")
 sh(f"git clone -q --depth=1 -b gki-android15-6.6 {SUSFS} /tmp/susfs")
 patch = "/tmp/susfs/kernel_patches/50_add_susfs_in_gki-android15-6.6.patch"
-r = sh(f"cd common && git apply --3way {patch}")
-if r.returncode != 0:
-    r = sh(f"cd common && patch -p1 --forward < {patch}")
-# tolerate failures — susfs.c/.h may ship as files; check presence instead
-for f in ("common/fs/susfs.c", "common/include/linux/sus_fs.h"):
-    if not os.path.exists(f):
-        print("MISSING", f)
-print("susfs applied (see MISSING lines above if any)")
+# susfs.c + headers ship as FILES, not inside the patch
+sh("cp /tmp/susfs/kernel_patches/fs/*.c common/fs/ && "
+   "cp /tmp/susfs/kernel_patches/include/linux/*.h common/include/linux/")
+# apply with fuzz tolerance (July-2025 source drifts from susfs branch tip)
+sh(f"cd common && patch -p1 --forward --fuzz=5 < {patch}")
+sh("cd common && patch -p1 --forward < ../kbuild/susfs-fixup.patch")  # base.c hunk fix
+rejs = glob.glob("common/**/*.rej", recursive=True)
+assert not rejs, f"unresolved patch rejects: {rejs}"
+sh("cd common && find . -name '*.orig' -delete")  # clean patch backups
+for f in ("common/fs/susfs.c", "common/include/linux/sus_fs.h" if os.path.exists("common/include/linux/sus_fs.h") else "common/include/linux/susfs.h"):
+    if os.path.exists(f): print("OK", f)
+assert os.path.exists("common/fs/susfs.c"), "susfs.c missing after patch"
 
 # ---------- 4) config ----------
 step("4. device-exact config + KSU/SUSFS")
@@ -118,7 +122,7 @@ for k in list(KSU_CONFIG) + ["CONFIG_LOCALVERSION"]:
 step("5. build Image.gz (AOSP clang)")
 if not os.path.isdir("clang"):
     # era-correct AOSP clang for ab13771415-era android15-6.6 builds
-    sh("git clone -q --depth=1 -b clang-r536225 "
+    sh("git clone -q --depth=1 -b llvm-r536225 "
        "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang || "
        "git clone -q --depth=1 https://github.com/kdrag0n/proton-clang clang")
 clang = glob.glob("clang/bin/clang")
