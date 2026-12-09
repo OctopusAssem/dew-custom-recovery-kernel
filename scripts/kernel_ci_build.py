@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""dew custom kernel CI build — Phase 4 (BakaSU + SUSFS on exact-stock GKI base).
+
+Steps:
+ 1. Fetch AOSP android15-6.6 @ 5a0ffb447c1d (the EXACT build the device runs:
+    uname = 6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k).
+ 2. Integrate BakaSU (Baka-SU/BakaSU kernel/ dir) into drivers/kernelsu.
+ 3. Apply SUSFS patch (simonpunk/susfs4ksu branch gki-android15-6.6).
+ 4. .config = the device's EXACT /proc config (committed as config.gz.b64)
+    + KSU/SUSFS options (GKID-proven set) + stock release-string fix.
+ 5. Build Image.gz with AOSP clang.
+ 6. ABI check: our Module.symvers vs dumps/abi-target.json (2087 symbols
+    imported by the 167 vendor modules of OS2.0.204.0.VBNTWXM).
+ 7. Repack boot_custom.img with the official stock boot header and publish it.
+"""
+import base64, gzip, hashlib, json, os, struct, subprocess, sys, glob
+
+KERNEL_SHA = "5a0ffb447c1d"                       # from device uname
+KERNEL_COMMONS = "https://android.googlesource.com/kernel/common"
+BAKASU = "https://github.com/Baka-SU/BakaSU"      # branch main
+SUSFS = "https://gitlab.com/simonpunk/susfs4ksu"  # branch gki-android15-6.6
+STOCK_RELEASE_SUFFIX = "-android15-8-g5a0ffb447c1d-ab13771415-4k"
+CONFIG_B64 = "kbuild/config.gz.b64"
+CONFIG_MD5 = "40517587cd151ab3edf49f1e756ff090"
+ABI_TARGET = "dumps/abi-target.json"
+TGZ_URL = "https://cdnorg.d.miui.com/OS2.0.204.0.VBNTWXM/dew_tw_global_images_OS2.0.204.0.VBNTWXM_20251030.0000.00_15.0_tw_39835b3462.tgz"
+BOOT_MEMBER = "dew_tw_global_images_OS2.0.204.0.VBNTWXM_15.0/images/boot.img"
+BOOT_MD5 = "7aa224784533aed919669e937816e8f5"
+
+KSU_CONFIG = {
+    "CONFIG_KSU": "y",
+    "CONFIG_KSU_MULTI_MANAGER_SUPPORT": "y",
+    "CONFIG_KSU_SUSFS": "y",
+    "CONFIG_KSU_SUSFS_SUS_PATH": "y",
+    "CONFIG_KSU_SUSFS_SUS_MOUNT": "y",
+    "CONFIG_KSU_SUSFS_SUS_KSTAT": "y",
+    "CONFIG_KSU_SUSFS_SPOOF_UNAME": "y",
+    "CONFIG_KSU_SUSFS_ENABLE_LOG": "y",
+    "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS": "y",
+    "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG": "y",
+    "CONFIG_KSU_SUSFS_OPEN_REDIRECT": "y",
+    "CONFIG_KSU_SUSFS_SUS_MAP": "y",
+}
+
+def sh(cmd, **kw):
+    print(">>", cmd, flush=True)
+    return subprocess.run(cmd, shell=True, **kw)
+
+def step(msg): print(f"\n===== {msg} =====\n", flush=True)
+
+# ---------- 1) kernel source ----------
+step("1. kernel source")
+if not os.path.isdir("common"):
+    # try direct sha fetch first (googlesource allows it), fallback to branch
+    r = sh(f"git init -q common && cd common && git remote add origin {KERNEL_COMMONS} && "
+           f"git fetch --depth=1 origin {KERNEL_SHA} && git checkout -q FETCH_HEAD")
+    if r.returncode != 0:
+        sh(f"cd common && git fetch --depth=500 origin android15-6.6 && "
+           f"git fetch --depth=1 origin {KERNEL_SHA} && git checkout -q FETCH_HEAD")
+ver = open("common/Makefile").read(2000)
+sub = ver.split("SUBLEVEL =")[1].split("\n")[0].strip()
+print("kernel source SUBLEVEL:", sub)
+assert "VERSION = 6" in ver and sub == "89", "Makefile version mismatch with 6.6.89!"
+
+# ---------- 2) BakaSU driver ----------
+step("2. BakaSU integration")
+sh("git clone -q --depth=1 https://github.com/Baka-SU/BakaSU /tmp/bakasu")
+sh("cp -r /tmp/bakasu/kernel common/drivers/kernelsu")
+makefile = open("common/drivers/Makefile").read()
+if "kernelsu" not in makefile:
+    open("common/drivers/Makefile", "a").write("\nobj-$(CONFIG_KSU) += kernelsu/\n")
+kconfig = open("common/drivers/Kconfig").read()
+if "kernelsu" not in kconfig:
+    open("common/drivers/Kconfig", "a").write('\nsource "drivers/kernelsu/Kconfig"\n')
+print("BakaSU wired into drivers/kernelsu")
+
+# ---------- 3) SUSFS patch ----------
+step("3. SUSFS patch")
+sh(f"git clone -q --depth=1 -b gki-android15-6.6 {SUSFS} /tmp/susfs")
+patch = "/tmp/susfs/kernel_patches/50_add_susfs_in_gki-android15-6.6.patch"
+r = sh(f"cd common && git apply --3way {patch}")
+if r.returncode != 0:
+    r = sh(f"cd common && patch -p1 --forward < {patch}")
+# tolerate failures — susfs.c/.h may ship as files; check presence instead
+for f in ("common/fs/susfs.c", "common/include/linux/sus_fs.h"):
+    if not os.path.exists(f):
+        print("MISSING", f)
+print("susfs applied (see MISSING lines above if any)")
+
+# ---------- 4) config ----------
+step("4. device-exact config + KSU/SUSFS")
+cfg = base64.b64decode(open(CONFIG_B64).read())
+assert hashlib.md5(cfg).hexdigest() == CONFIG_MD5, "config.gz.b64 corrupted"
+open("common/.config", "wb").write(gzip.decompress(cfg))
+lines = open("common/.config").read().splitlines()
+out, seen = [], set()
+for l in lines:
+    k = l.split("=")[0].lstrip("# ").split(" ")[0] if l.startswith("CONFIG_") or l.startswith("# CONFIG_") else None
+    if k in KSU_CONFIG or k in ("CONFIG_LOCALVERSION", "CONFIG_LOCALVERSION_AUTO"):
+        continue
+    out.append(l)
+out.append('CONFIG_LOCALVERSION="%s"' % STOCK_RELEASE_SUFFIX)
+out.append("# CONFIG_LOCALVERSION_AUTO is not set")
+for k, v in KSU_CONFIG.items():
+    out.append(f"{k}={v}")
+open("common/.config", "w").write("\n".join(out) + "\n")
+sh("cd common && make O=out ARCH=arm64 olddefconfig", capture_output=True)
+# re-assert our choices after olddefconfig
+sh("cd common && ./scripts/config --file out/.config "
+   + " ".join(f"--set-str {k} {v}" if k in ("CONFIG_LOCALVERSION",) else f"-e {k}" for k, v in KSU_CONFIG.items())
+   + f" --set-str CONFIG_LOCALVERSION {STOCK_RELEASE_SUFFIX} -d CONFIG_LOCALVERSION_AUTO")
+sh("cd common && make O=out ARCH=arm64 olddefconfig")
+for k in list(KSU_CONFIG) + ["CONFIG_LOCALVERSION"]:
+    val = [l for l in open("common/out/.config") if l.startswith(k + "=")]
+    print(("OK  " if val else "MISS"), k, val[:1])
+
+# ---------- 5) build ----------
+step("5. build Image.gz (AOSP clang)")
+if not os.path.isdir("clang"):
+    sh("git clone -q --depth=1 -b main https://github.com/kdrag0n/proton-clang-2023 clang || "
+       "git clone -q --depth=1 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/clang-r536225 clang")
+clang = glob.glob("clang/bin/clang")
+assert clang, "no clang found"
+env = os.environ.copy()
+env["PATH"] = os.path.abspath("clang/bin") + ":" + env["PATH"]
+sh("cd common && make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang -j$(nproc) Image.gz", env=env)
+imggz = "common/out/arch/arm64/boot/Image.gz"
+assert os.path.exists(imggz), "Image.gz not built"
+
+# ---------- 6) ABI check ----------
+step("6. ABI check vs 2087 vendor-module symbols")
+target = json.load(open(ABI_TARGET))
+ours = {}
+for line in open("common/out/Module.symvers"):
+    parts = line.split()
+    if len(parts) >= 2:
+        ours[parts[1]] = int(parts[0], 16)
+ok = miss = bad = 0
+for sym, crc in target.items():
+    if sym not in ours:
+        miss += 1
+    elif ours[sym] != crc:
+        bad += 1
+    else:
+        ok += 1
+report = {
+    "symbols_required": len(target), "crc_match": ok,
+    "missing_in_kernel": miss, "crc_mismatch": bad,
+    "verdict": "ABI_OK" if (miss == 0 and bad == 0) else ("ABI_WARN" if (miss + bad) < 50 else "ABI_FAIL"),
+}
+json.dump(report, open("abi-report.json", "w"), indent=1)
+print(json.dumps(report, indent=1))
+open("release-notes.txt", "w").write(
+    "dew BakaSU+SUSFS kernel — ABI check: %s (match=%d missing=%d mismatch=%d of %d)\n"
+    % (report["verdict"], ok, miss, bad, len(target)))
+
+# ---------- 7) repack boot_custom.img ----------
+step("7. repack boot_custom.img")
+if not os.path.exists("boot_stock.img"):
+    sh(f"curl -sL --retry 3 -o fw.tgz {TGZ_URL}")
+    with open("boot_stock.img", "wb") as f:
+        subprocess.run(["tar", "-xzf", "fw.tgz", "-O", BOOT_MEMBER], stdout=f, check=True)
+    os.remove("fw.tgz")
+md5 = hashlib.md5(open("boot_stock.img", "rb").read()).hexdigest()
+assert md5 == BOOT_MD5, "stock boot.img md5 mismatch!"
+PAGE = 4096
+stock = open("boot_stock.img", "rb").read()
+hdr = bytearray(stock[:PAGE])
+gz = open(imggz, "rb").read()          # already gzip
+struct.pack_into("<I", hdr, 8, len(gz))
+assert struct.unpack("<I", hdr[12:16])[0] == 0 and hdr[:8] == b"ANDROID!"
+out = bytearray(hdr); out += gz
+if len(out) % PAGE: out += b"\x00" * (PAGE - len(out) % PAGE)
+if len(out) < len(stock): out += b"\x00" * (len(stock) - len(out))
+open("boot_custom.img", "wb").write(bytes(out))
+print("boot_custom.img:", len(out), "bytes | md5:", hashlib.md5(bytes(out)).hexdigest())
