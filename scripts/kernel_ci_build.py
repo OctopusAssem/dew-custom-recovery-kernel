@@ -15,7 +15,7 @@ Steps:
 """
 import base64, gzip, hashlib, json, os, struct, subprocess, sys, glob
 
-KERNEL_SHA = "5a0ffb447c1d"                       # from device uname
+KERNEL_SHA = "5a0ffb447c1dbd82e8e3af7a98c4a629f4b6d143"  # abbreviated 5a0ffb447c1d from device uname
 KERNEL_COMMONS = "https://android.googlesource.com/kernel/common"
 BAKASU = "https://github.com/Baka-SU/BakaSU"      # branch main
 SUSFS = "https://gitlab.com/simonpunk/susfs4ksu"  # branch gki-android15-6.6
@@ -117,8 +117,10 @@ for k in list(KSU_CONFIG) + ["CONFIG_LOCALVERSION"]:
 # ---------- 5) build ----------
 step("5. build Image.gz (AOSP clang)")
 if not os.path.isdir("clang"):
-    sh("git clone -q --depth=1 -b main https://github.com/kdrag0n/proton-clang-2023 clang || "
-       "git clone -q --depth=1 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/clang-r536225 clang")
+    # era-correct AOSP clang for ab13771415-era android15-6.6 builds
+    sh("git clone -q --depth=1 -b clang-r536225 "
+       "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang || "
+       "git clone -q --depth=1 https://github.com/kdrag0n/proton-clang clang")
 clang = glob.glob("clang/bin/clang")
 assert clang, "no clang found"
 env = os.environ.copy()
