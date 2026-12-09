@@ -20,6 +20,7 @@ KERNEL_COMMONS = "https://android.googlesource.com/kernel/common"
 MICODE = "https://github.com/MiCode/Xiaomi_Kernel_OpenSource"
 MICODE_BRANCH = "dew-v-oss"          # Xiaomi's published dew tree (6.6.58)
 SOURCE_MODE = os.environ.get("SOURCE_MODE", "aosp")  # aosp | micode
+CONFIG_VARIANT = os.environ.get("CONFIG_VARIANT", "exact")  # exact | kasan_off
 BAKASU = "https://github.com/Baka-SU/BakaSU"      # branch main
 SUSFS = "https://gitlab.com/simonpunk/susfs4ksu"  # branch gki-android15-6.6
 STOCK_RELEASE_SUFFIX = "-android15-8-g5a0ffb447c1d-ab13771415-4k"
@@ -144,6 +145,15 @@ sh("cd common && ./scripts/config --file out/.config -e CFI_CLANG -e KASAN -e KA
    "-e SHADOW_CALL_STACK -e ARM64_MTE -e ARM64_PTR_AUTH -e ARM64_PTR_AUTH_KERNEL -e COMPAT_VDSO "
    "-e THUMB2_COMPAT_VDSO -e ARM64_TLB_RANGE -d ARM64_BTI_KERNEL -d AUTOFDO_CLANG -d CRYPTO_FIPS140_MOD "
    "-d RANDSTRUCT_FULL -d LTO_CLANG_FULL -d LTO_CLANG_THIN -e LTO_NONE", env=CLANG_ENV)
+if CONFIG_VARIANT == "kasan_off":
+    # TEST HYPOTHESIS: the device's IKCONFIG (/proc/config.gz) is stale — the REAL
+    # production build has KASAN OFF (KASAN=y in a shipping phone makes no sense and
+    # would explain the 1078 CRC mismatches: every struct-bearing decl re-hashes).
+    print("CONFIG_VARIANT=kasan_off — disabling KASAN family for this build")
+    sh("cd common && ./scripts/config --file out/.config -d KASAN -d KASAN_HW_TAGS "
+       "-d KASAN_GENERIC -d KASAN_SW_TAGS -d KASAN_VMALLOC -d KASAN_OUTLINE -d KASAN_INLINE "
+       "-d SHADOW_CALL_STACK -d KASAN_MODULE_TESTING")
+    sh("cd common && make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang olddefconfig", env=CLANG_ENV)
 sh("cd common && make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang olddefconfig", env=CLANG_ENV)
 for k in ("CONFIG_CFI_CLANG","CONFIG_KASAN_HW_TAGS","CONFIG_SHADOW_CALL_STACK","CONFIG_ARM64_MTE",
           "CONFIG_ARM64_PTR_AUTH_KERNEL","CONFIG_LTO_NONE"):
@@ -178,7 +188,7 @@ for sym, crc in target.items():
     else:
         ok += 1
 report = {
-    "source_mode": SOURCE_MODE,
+    "source_mode": SOURCE_MODE, "config_variant": CONFIG_VARIANT,
     "symbols_required": len(target), "crc_match": ok,
     "missing_in_kernel": miss, "crc_mismatch": bad,
     "verdict": "ABI_OK" if (miss == 0 and bad == 0) else ("ABI_WARN" if (miss + bad) < 50 else "ABI_FAIL"),
