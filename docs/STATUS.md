@@ -28,6 +28,8 @@
 2. [ ] نزّل باكدج TW 2.0.204 → استخرج `init_boot.img` + `boot.img` + `vendor_boot.img` + `vbmeta.img` → `dew-stock/` (+ نسخة SD)
 3. [ ] **الروت:** باتش Magisk على `init_boot.img` التايوانية من نفس الموبايل → `fastboot flash init_boot` → تأكيد `su -c id`
 4. [ ] **النسخة الذهبية:** `bash scripts/dd-backup.sh` → كل الأقسام (عدا userdata) على الكمبيوتر + SD
+
+> ✅ 2026-12-09: مطابقة md5 للنسخ (PC ↔ الموبايل) تمت على الأربعة — بوابة الباتش عدّيت. المرحلة 2 (الروت) جارية.
 5. [ ] اقرأ **Kernel version** من الإعدادات وابعتها → نحدد بها قاعدة بناء الكيرنل (KMI `android15-6.6` ثابت)
 6. بعدها: مرحلة 3 (اختبار OrangeFox على vendor_boot + إرجاع ستوك) → مرحلة 4 (كيرنل BakaSU+SUSFS بتجربة `fastboot boot` قبل أي فلش)
 

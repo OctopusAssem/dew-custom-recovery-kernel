@@ -17,4 +17,4 @@ kernel:                Linux version 6.6.89-android15-8-g5a0ffb447c1d-ab13771415
 7aa224784533aed919669e937816e8f5  boot.img
 ee99b2ed892d54f7f3ba6e7ba0d8eff0  vendor_boot.img
 e9f940d9471354d7ddfdc25c24a42a53  vbmeta.img
-# PC-side certutil hashes: PENDING user paste (must match the above before Magisk patch)
+# PC-side certutil hashes (E:\15c\Project_ROOT\IMG): CONFIRMED MATCH on 2026-12-09 — Magisk patch gate PASSED
