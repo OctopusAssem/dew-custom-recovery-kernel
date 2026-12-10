@@ -20,7 +20,11 @@
 
 ## 📥 الخطوة 1 — التحميل والتحقق
 
-نزل الصورة (64 MB بالظبط):
+نزل الصورة (64 MB بالظبط) — **من هنا (الريليز بتاعنا، متحقق منها بالبصمة):**
+
+**https://github.com/OctopusAssem/dew-custom-recovery-kernel/releases/download/recovery-ready/fox.img**
+
+ونفس الملف من مطوّرها الأصلي:
 
 **https://github.com/kmoell/dew-fox/releases/download/OrangeFox-R12.0-dew/OrangeFox-R12.0_A15-Unofficial-dew.img**
 

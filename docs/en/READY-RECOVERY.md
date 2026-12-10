@@ -20,7 +20,11 @@
 
 ## 📥 Step 1 — Download & verify
 
-Download the image (exactly 64 MB):
+Download the image (exactly 64 MB) — **from here (our release, fingerprint-verified):**
+
+**https://github.com/OctopusAssem/dew-custom-recovery-kernel/releases/download/recovery-ready/fox.img**
+
+The same file from the original developer:
 
 **https://github.com/kmoell/dew-fox/releases/download/OrangeFox-R12.0-dew/OrangeFox-R12.0_A15-Unofficial-dew.img**
 
