@@ -9,6 +9,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Fetch + verify + publish the tested image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
