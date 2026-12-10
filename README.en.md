@@ -8,6 +8,9 @@
 
 ---
 
+
+> 🔒 **Project closed (Dec 10):** the boot.img kernel-swap path is SHELVED forever (clean v0.2 = same bootloop). The project completed on the OPPOSITE path: **LKM root via init_boot + SUSFS module + spoofed manager — 100% undetected, zero bootloops** — everything at 👉 [dew-lkm-susfs](https://github.com/OctopusAssem/dew-lkm-susfs) · [MiuiSystem release](https://github.com/OctopusAssem/MiuiSystem/releases/tag/v1.0.1-miui). The golden dump and partition archive here remain as reference.
+
 ## 📱 The device (based on the two approved screenshots)
 
 | Item | Value |

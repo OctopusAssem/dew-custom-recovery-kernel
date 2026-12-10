@@ -48,3 +48,25 @@ Crash records: `/data/vendor/aee_exp/db.fatal.*.KE` (the `.dbg` files are fully 
 
 ## Standing rules (unchanged)
 No flash without `fastboot devices` + a verified file · charge ≥30% · never yank the cable (wait 30s) · no MiFlash clean-all · bootloop = restore only the flashed partition from dew-stock/ · **no OTA ever**
+
+---
+
+## 🔒 FINAL CLOSURE (Dec 10, 2026 evening) — project closed successfully, via a different path
+
+**The user's final decision: the boot.img custom-kernel project is SHELVED FOREVER** (v0.2, 100% clean, produced the exact same bootloop = the build recipe itself is the problem on LK/AVB0 — full story above). **The best proof that this was right: the final solution came from the opposite direction:**
+
+> ✅ **Final root = without touching boot.img and without building a kernel:**
+> - **LKM** root via `init_boot` (official BakaSU manager patch) — working.
+> - **SUSFS as a module** (`susfs_guard_lkm` from susfs4ksu-for-lkm) on the STOCK kernel — 10 live /proc nodes.
+> - Spoofed **MiuiSystem** manager + our-signed `ksu.ko` (Custom entry) — public release.
+> - **Root-detection result: 100% undetected** · zero bootloops from day one to the last.
+>
+> 👉 Full project & final docs: **[OctopusAssem/dew-lkm-susfs](https://github.com/OctopusAssem/dew-lkm-susfs)**
+> 🎁 Download: **[MiuiSystem v1.0.1-miui](https://github.com/OctopusAssem/MiuiSystem/releases/tag/v1.0.1-miui)** · 📢 XDA announcement in workshop thread 4811710.
+
+**What remains in this repo = a treasure:** the golden dump (`scripts/dew-golden.sh`) + the partition archive + the diagnosis docs (MODVERSIONS/ABI) — valid references for any future work on dew or any MTK GKI device.
+
+### Credits & thanks
+- The **BakaSU** team · **simonpunk** (susfs4ksu) · **inforcqb** (susfs4ksu-for-lkm — the key to SUSFS on a stock kernel).
+- The dew community: **PTX64** · **kmoell** (OrangeFox) · **linastorvaldz** (recovery tree).
+- **BrowserCode Agent** — analysis, diagnosis, CI, docs and the release.
