@@ -20,7 +20,10 @@ KERNEL_COMMONS = "https://android.googlesource.com/kernel/common"
 MICODE = "https://github.com/MiCode/Xiaomi_Kernel_OpenSource"
 MICODE_BRANCH = "dew-v-oss"          # Xiaomi's published dew tree (6.6.58)
 SOURCE_MODE = os.environ.get("SOURCE_MODE", "aosp")  # aosp | micode
-BUILD_VARIANT = os.environ.get("BUILD_VARIANT", "full")  # full | clean (ladder rung 1)
+BUILD_VARIANT = os.environ.get("BUILD_VARIANT", "full")  # full | pin (CRC pinning only, no BakaSU/SUSFS) | clean (nothing)
+ADD_BAKASU = BUILD_VARIANT == "full"
+ADD_SUSFS = BUILD_VARIANT == "full"
+ADD_PIN = BUILD_VARIANT in ("full", "pin")
 CONFIG_VARIANT = os.environ.get("CONFIG_VARIANT", "exact")  # exact | kasan_off
 BAKASU = "https://github.com/Baka-SU/BakaSU"      # branch main
 SUSFS = "https://gitlab.com/simonpunk/susfs4ksu"  # branch gki-android15-6.6
@@ -46,8 +49,8 @@ KSU_CONFIG = {
     "CONFIG_KSU_SUSFS_OPEN_REDIRECT": "y",
     "CONFIG_KSU_SUSFS_SUS_MAP": "y",
 }
-if BUILD_VARIANT == "clean":
-    KSU_CONFIG = {}  # pure AOSP source: no KSU/SUSFS config keys at all
+if BUILD_VARIANT in ("clean", "pin"):
+    KSU_CONFIG = {}  # no BakaSU in this variant: no KSU/SUSFS config keys
 
 def sh(cmd, **kw):
     print(">>", cmd, flush=True)
@@ -72,10 +75,18 @@ sub = ver.split("SUBLEVEL =")[1].split("\n")[0].strip()
 print("kernel source SUBLEVEL:", sub)
 if SOURCE_MODE == "aosp":
     assert "VERSION = 6" in ver and sub == "89", "Makefile version mismatch with 6.6.89!"
+else:
+    # the shipped modules demand vermagic "6.6.89-android15-8-..." — align the tree
+    # (sublevel cosmetics only; the KMI contract android15-6.6 is what modules obey)
+    mk = "common/Makefile"
+    mv = open(mk).read()
+    assert "SUBLEVEL = 58" in mv, "unexpected MiCode Makefile SUBLEVEL"
+    open(mk, "w").write(mv.replace("SUBLEVEL = 58", "SUBLEVEL = 89", 1))
+    print("MiCode Makefile SUBLEVEL 58 -> 89 (vermagic match for the shipped modules)")
 
 # ---------- 2) BakaSU driver ----------
-if BUILD_VARIANT == "clean":
-    print("BUILD_VARIANT=clean — NO BakaSU, NO SUSFS, NO CRC pinning (ladder rung 1)")
+if not ADD_BAKASU:
+    print(f"BUILD_VARIANT={BUILD_VARIANT} — no BakaSU")
 else:
     step("2. BakaSU integration (full clone — Kbuild needs the repo .git)")
     # mount the whole BakaSU repo at drivers/kernelsu; its kernel/ subdir is the driver.
@@ -90,7 +101,7 @@ else:
     print("BakaSU wired into drivers/kernelsu/kernel")
 
 # ---------- 3) SUSFS patch ----------
-if BUILD_VARIANT != "clean":
+if ADD_SUSFS:
   step("3. SUSFS patch")
   sh(f"git clone -q --depth=1 -b gki-android15-6.6 {SUSFS} /tmp/susfs")
   patch = "/tmp/susfs/kernel_patches/50_add_susfs_in_gki-android15-6.6.patch"
@@ -107,7 +118,9 @@ if BUILD_VARIANT != "clean":
     if os.path.exists(f): print("OK", f)
   assert os.path.exists("common/fs/susfs.c"), "susfs.c missing after patch"
 
+
   # ---------- 3b) genksyms KMI-CRC override ----------
+if ADD_PIN:
   step("3b. genksyms KMI CRC override (the GKI contract)")
   os.makedirs("common/out", exist_ok=True)
   # The stock GKI kernel exports symbols with CRCs PINNED to android/abi_gki_aarch64.stg.

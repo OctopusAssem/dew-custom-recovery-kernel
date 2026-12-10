@@ -12,7 +12,7 @@ on:
         required: false
         default: "exact"
       build_variant:
-        description: "build variant: full (BakaSU+SUSFS+CRC pin) or clean (ladder rung 1: pure AOSP source, none of those)"
+        description: "full = BakaSU+SUSFS+CRC pin | pin = CRC pinning only (no BakaSU/SUSFS) | clean = nothing"
         required: false
         default: "full"
 
