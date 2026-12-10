@@ -173,7 +173,7 @@ if not os.path.isdir("clang"):
        "git clone -q --depth=1 https://github.com/kdrag0n/proton-clang clang")
 clang = glob.glob("clang/*/bin/clang") or glob.glob("clang/bin/clang")
 assert clang, "no clang found"
-sh(f"{clang[0]} --version | head -2", shell=False)
+sh(f"{clang[0]} --version | head -2 || true")
 clangbin = os.path.dirname(os.path.abspath(clang[0]))
 print("clang:", clangbin)
 CLANG_ENV = os.environ.copy()
