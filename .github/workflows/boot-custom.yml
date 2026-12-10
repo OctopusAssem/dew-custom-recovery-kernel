@@ -15,6 +15,10 @@ on:
         description: "full = BakaSU+SUSFS+CRC pin | pin = CRC pinning only (no BakaSU/SUSFS) | clean = nothing"
         required: false
         default: "full"
+      clang_branch:
+        description: "clang prebuilt branch; stock kernel used llvm-r510928 (clang 18) per its embedded CONFIG_CC_VERSION_TEXT"
+        required: false
+        default: "llvm-r510928"
 
 jobs:
   build:
@@ -23,6 +27,7 @@ jobs:
       SOURCE_MODE: ${{ github.event.inputs.source_mode || 'aosp' }}
       CONFIG_VARIANT: ${{ github.event.inputs.config_variant || 'exact' }}
       BUILD_VARIANT: ${{ github.event.inputs.build_variant || 'full' }}
+      CLANG_BRANCH: ${{ github.event.inputs.clang_branch || 'llvm-r510928' }}
     steps:
       - uses: actions/checkout@v4
 

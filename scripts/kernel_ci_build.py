@@ -28,6 +28,9 @@ CONFIG_VARIANT = os.environ.get("CONFIG_VARIANT", "exact")  # exact | kasan_off
 BAKASU = "https://github.com/Baka-SU/BakaSU"      # branch main
 SUSFS = "https://gitlab.com/simonpunk/susfs4ksu"  # branch gki-android15-6.6
 STOCK_RELEASE_SUFFIX = "-android15-8-g5a0ffb447c1d-ab13771415-4k"
+# the stock kernel was built with clang 18 r510928 (CONFIG_CC_VERSION_TEXT — embedded,
+# cannot lie). Default to it; llvm-r536225 stays selectable for experiments.
+CLANG_BRANCH = os.environ.get("CLANG_BRANCH", "llvm-r510928")
 CONFIG_B64 = "kbuild/config.gz.b64"
 CONFIG_MD5 = "40517587cd151ab3edf49f1e756ff090"
 ABI_TARGET = "dumps/abi-target.json"
@@ -165,12 +168,12 @@ if ADD_PIN:
 # ---------- 4) config ----------
 step("4. clang FIRST (config probes must match the real compiler)")
 if not os.path.isdir("clang"):
-    # era-correct AOSP clang for ab13771415-era android15-6.6 builds
-    sh("git clone -q --depth=1 -b llvm-r536225 "
+    sh(f"git clone -q --depth=1 -b {CLANG_BRANCH} "
        "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 clang || "
        "git clone -q --depth=1 https://github.com/kdrag0n/proton-clang clang")
 clang = glob.glob("clang/*/bin/clang") or glob.glob("clang/bin/clang")
 assert clang, "no clang found"
+sh(f"{clang[0]} --version | head -2", shell=False)
 clangbin = os.path.dirname(os.path.abspath(clang[0]))
 print("clang:", clangbin)
 CLANG_ENV = os.environ.copy()
