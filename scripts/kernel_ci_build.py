@@ -285,7 +285,19 @@ gz = open(imggz, "rb").read()          # already gzip
 struct.pack_into("<I", hdr, 8, len(gz))
 assert struct.unpack("<I", hdr[12:16])[0] == 0 and hdr[:8] == b"ANDROID!"
 out = bytearray(hdr); out += gz
-if len(out) % PAGE: out += b"\x00" * (PAGE - len(out) % PAGE)
+# THE FIX for "lk_crash": MTK's LK parses the AVB0 boot-signature page that follows the
+# kernel (page-aligned). The stock image carries one; our zero-padding carried none and
+# the LK crashed BEFORE the kernel ever ran. Copy the stock's signature page verbatim —
+# the unlocked bootloader skips hash verification but still parses the structure.
+sig_off = stock.find(b"AVB0")
+assert sig_off != -1 and sig_off % PAGE == 0, f"no AVB0 signature page in the stock image (found at {sig_off})"
+sig_page = stock[sig_off:sig_off + PAGE]
+nxt = ((len(out) + PAGE - 1) // PAGE) * PAGE
+out += b"\x00" * (nxt - len(out))
+out += sig_page
+print(f"AVB0 signature page copied from the stock: stock offset {sig_off} (page {sig_off//PAGE}) -> our page {nxt//PAGE}")
 if len(out) < len(stock): out += b"\x00" * (len(stock) - len(out))
 open("boot_custom.img", "wb").write(bytes(out))
 print("boot_custom.img:", len(out), "bytes | md5:", hashlib.md5(bytes(out)).hexdigest())
+_rt = bytes(out).find(b"AVB0")
+print("AVB0 present in the output at page", _rt // PAGE, "= 1 + ceil(kernel_pages):", 1 + -(-len(gz) // PAGE))
