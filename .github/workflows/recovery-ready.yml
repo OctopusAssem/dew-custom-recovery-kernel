@@ -1,0 +1,23 @@
+name: publish ready recovery (OrangeFox dew)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch + verify + publish the tested image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URL="https://github.com/kmoell/dew-fox/releases/download/OrangeFox-R12.0-dew/OrangeFox-R12.0_A15-Unofficial-dew.img"
+          curl -sL "$URL" -o fox.img
+          echo "8aef0b5138882d6eb3090deaab5bf7cf  fox.img" | md5sum -c -
+          gh release view recovery-ready --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create recovery-ready \
+              --title "🦊 Custom Recovery — OrangeFox R12.0 (A15) — Redmi 15C / POCO C85 (dew)" \
+              --notes "Ready-to-use custom recovery for Redmi 15C / POCO C85 4G (codename dew, MT6768). Follow the bilingual guide: docs/READY-RECOVERY.md (Arabic) / docs/en/READY-RECOVERY.md (English). md5 = 8aef0b5138882d6eb3090deaab5bf7cf — tested on HyperOS OS2.0.204 (Taiwan) and OS2.0.217 (Global). Image credit: kmoell/dew-fox"
+          gh release upload recovery-ready fox.img --clobber

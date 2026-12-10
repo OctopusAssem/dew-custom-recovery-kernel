@@ -3,6 +3,8 @@
 > [🇪🇬 العربية — README.md](README.md) | **🇬🇧 English — README.en.md**
 
 > A dedicated workspace for the **Redmi 15C (dew)** to build a **custom recovery** and a **custom kernel** — staying on Android 15 (no OTA updates).
+> 🦊 **Want the ready recovery now?** [Full install guide in English — OrangeFox R12.0 (A15)](docs/en/READY-RECOVERY.md) — direct download + copy-paste commands + back-to-stock.
+
 
 ---
 
