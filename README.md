@@ -54,7 +54,39 @@ fastboot flash recovery recovery.img
 | 2 | نسخة احتياطية + تدوين `fastboot getvar all` وقائمة `by-name` الفعلية | ☐ |
 | 3 | روت Magisk (باتش `init_boot.img` ← فلش على `init_boot`) — **الطريقة موثقة في [docs/ROOT.md](docs/ROOT.md)** | ✅ بحث |
 | 4 | Custom Recovery — **OrangeFox كأساس** (وصفة مخصصة 100% في [docs/RECOVERY-BUILD.md](docs/RECOVERY-BUILD.md)) | ✅ قرار |
-| 5 | كيرنل مخصص 6.6.58 (GKI android15-6.6) + AnyKernel3 | ☐ |
+| 5 | كيرنل مخصص (GKI `android15-6.6` = 6.6.89-ab13771415-4k، صفحة 4K) + BakaSU + SUSFS — خط بناء CI كامل على GitHub Actions، أول صورة اتبنت (ABI_OK) وأول اختبار فلاش اعمل لوب — **التشخيص جارٍ بسلّم درجات** (تفاصيل في [docs/STATUS.md](docs/STATUS.md)) | 🔄 جارية |
+
+---
+
+## 🦊 الكاستم ريكافري (Custom Recovery) — الوضع والتعليمات
+
+الجهاز **مفيهوش قسم `recovery` مستقل خالص** — وضع الريكفري بيتجمع وقت الإقلاع من `boot` (الكيرنل) + `vendor_boot` (الرامديسك والموارد). عشان كده الريكفري المخصص بيتفلاش على **`vendor_boot`** — وفلاش `recovery` هيفشل (`partition 'recovery' not found`).
+
+### الوضع الحالي
+- **OrangeFox R12.0 A15 غير الرسمية** من [kmoell/dew-fox](https://github.com/kmoell/dew-fox): **متختبرة على الجهاز بنجاح 100%** (إقلاع + تاتش + قوائم) ثم رجّعنا الستوك بنفس الطريقة — ✅ 9 ديسمبر 2026.
+- الوصفة الكاملة لبناء نسخة خاصة بينا (من شجرة [linastorvaldz/recovery_xiaomi_dew](https://github.com/linastorvaldz/recovery_xiaomi_dew) المطابقة بايت-بايت للفيرموير): [docs/RECOVERY-BUILD.md](docs/RECOVERY-BUILD.md).
+
+### التعليمات — تركيب الريكفري المخصص
+```bash
+# 0) متطلبات: بوتلودر مفتوح + نسخة dd ذهبية + شحن ≥ 30%
+md5sum fox.img            # طابق الـ md5 الموثق قبل أي فلش
+fastboot devices          # لازم يشوف الجهاز الأول
+
+# 1) الفلاش على vendor_boot (مش recovery!)
+fastboot flash vendor_boot fox.img
+
+# 2) الدخول للريكفري
+fastboot reboot recovery        # أو: صوت+ + باور من الجهاز المطفي
+
+# 3) الرجوع للستوك فوراً (من فولدر النسخة الذهبية dew-stock/):
+fastboot flash vendor_boot vendor_boot_a.img
+```
+
+### قواعد أمان الريكفري
+1. **قبل أي فلش:** النسخة الذهبية لازمة — عملناها بـ `scripts/dew-golden.sh` (ok=66/skip=4/fail=0) و`vendor_boot_a.img` محفوظة على الكمبيوتر + الهارد الخارجي.
+2. ملفات من **نفس الفيرموير الحالي** فقط (تايوان `OS2.0.204.0.VBNTWXM`) — أي ملف جاي من الجلوبال 217 **ممنوع نهائياً**.
+3. bootloop بعد الفلاش = إرجاع **نفس القسم المفلوش فقط** من النسخة الذهبية — لا MiFlash ولا clean-all.
+4. لحد ما نبني نسختنا الخاصة: نستخدم صورة kmoell كما هي (المطابقة البايت-بايت القديمة كانت ضد 217 — هنعيد التحقق من fstab/DTB ضد 204 قبل أي اعتماد).
 
 ---
 
@@ -96,6 +128,9 @@ docs/RECOVERY.md      ← ليه مفيش recovery.img وإزاي نعمل ري�
 docs/KERNEL.md        ← خطة الكيرنل المخصص (GKI 6.6.58)
 docs/ECOSYSTEM.md     ← نظام POCO C85/dew البيئي: ريبوهات جاهزة + خريطة العايلة + MTK vs Snapdragon
 docs/RECOVERY-BUILD.md← قرار OrangeFox + وصفة الريكفري المخصصة 100% لـ OS2.0.217.0.VBNMIXM
+docs/MODVERSIONS.md    ← حائط MODVERSIONS (توقيعات CRC) وحل التثبيت — قلب مشكلة GKI
 docs/PLAN.md          ← خطوات يوم الفتح (الثلاثاء) بالترتيب
+scripts/kernel_ci_build.py ← ⭐ خط بناء الكيرنل كامل على GitHub Actions (AOSP/MiCode + BakaSU/SUSFS + pinning)
+kbuild/               ← ملفات خط البناء: ترويسة الاستوك، باتشات، كونفج الجهاز، قائمة الرموز
 scripts/              ← سكربتات الفلاش + النسخ الذهبي dd + الاسترجاع الطارئ
 ```

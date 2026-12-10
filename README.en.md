@@ -55,7 +55,39 @@ Full details in [docs/en/FLASH-GUIDE.md](docs/en/FLASH-GUIDE.md).
 | 2 | Backups + record `fastboot getvar all` and the actual `by-name` list | ☐ |
 | 3 | Root via Magisk (patch `init_boot.img` → flash to `init_boot`) — **recipe in [docs/en/ROOT.md](docs/en/ROOT.md)** | ✅ researched |
 | 4 | Custom Recovery — **OrangeFox as the base** (100% custom recipe in [docs/en/RECOVERY-BUILD.md](docs/en/RECOVERY-BUILD.md)) | ✅ decision made |
-| 5 | Custom kernel: **ReSukiSU (BakaSU) root + SUSFS** on GKI 6.6.58 + AnyKernel3 | ☐ |
+| 5 | Custom kernel (GKI `android15-6.6` = 6.6.89-ab13771415-4k, 4K pages) + BakaSU + SUSFS — full CI build pipeline on GitHub Actions; first image built (ABI_OK) and the first flash test bootlooped — **diagnosis in progress via a build ladder** (details in [docs/en/STATUS.md](docs/en/STATUS.md)) | 🔄 in progress |
+
+---
+
+## 🦊 Custom Recovery — status & instructions
+
+This device has **no standalone `recovery` partition at all** — Recovery mode is assembled at boot from `boot` (kernel) + `vendor_boot` (vendor ramdisk & resources). That is why the custom recovery is flashed to **`vendor_boot`** — and flashing `recovery` fails (`partition 'recovery' not found`).
+
+### Current status
+- **OrangeFox R12.0 A15 unofficial** from [kmoell/dew-fox](https://github.com/kmoell/dew-fox): **tested on the device with 100% success** (boots + touch + menus) and we restored stock the same way — ✅ Dec 9, 2026.
+- The full recipe to build our own image (from the [linastorvaldz/recovery_xiaomi_dew](https://github.com/linastorvaldz/recovery_xiaomi_dew) tree, byte-matching the firmware): [docs/en/RECOVERY-BUILD.md](docs/en/RECOVERY-BUILD.md).
+
+### Instructions — installing the custom recovery
+```bash
+# 0) prerequisites: unlocked bootloader + golden dd backup + charge >= 30%
+md5sum fox.img            # match the documented md5 before any flash
+fastboot devices          # must see the device first
+
+# 1) flash to vendor_boot (NOT recovery!)
+fastboot flash vendor_boot fox.img
+
+# 2) enter recovery
+fastboot reboot recovery        # or: Volume+ + Power from a powered-off phone
+
+# 3) back to stock immediately (from the golden backup folder dew-stock/):
+fastboot flash vendor_boot vendor_boot_a.img
+```
+
+### Recovery safety rules
+1. **Before any flash:** the golden backup is mandatory — produced with `scripts/dew-golden.sh` (ok=66/skip=4/fail=0); `vendor_boot_a.img` is stored on the PC + external drive.
+2. Files from the **current firmware only** (Taiwan `OS2.0.204.0.VBNTWXM`) — anything from the Global 217 package is **strictly forbidden**.
+3. Bootloop after flashing = restore **only the partition you flashed** from the golden backup — no MiFlash, no clean-all.
+4. Until our own build is ready: use the kmoell image as-is (the old byte-match proof was against 217 — we will re-verify fstab/DTB against 204 before relying on it).
 
 ---
 
@@ -95,9 +127,12 @@ docs/en/FLASH-GUIDE.md   ← the correct flashing answer (boot/init_boot/vendor_
 docs/en/PARTITIONS.md    ← detailed partition map with sizes
 docs/en/RECOVERY.md      ← why there is no recovery.img and how a custom recovery works
 docs/en/RECOVERY-BUILD.md← the OrangeFox decision + 100% custom recovery recipe for OS2.0.217.0.VBNMIXM
+docs/en/MODVERSIONS.md   ← the MODVERSIONS wall (CRC signatures) and the pinning fix — the heart of the GKI problem
 docs/en/KERNEL.md        ← the custom kernel plan (ReSukiSU/BakaSU + SUSFS on GKI 6.6.58)
 docs/en/ECOSYSTEM.md     ← the POCO C85/dew ecosystem: ready repos + device family map + MTK vs Snapdragon
 docs/en/PLAN.md          ← unlock-day steps (Tuesday)
+scripts/kernel_ci_build.py ← ⭐ the full kernel build pipeline on GitHub Actions (AOSP/MiCode + BakaSU/SUSFS + pinning)
+kbuild/                  ← build-pipeline files: stock header, patches, device config, symbol list
 scripts/                 ← flashing scripts + golden dd backup + emergency restore
 ```
 
